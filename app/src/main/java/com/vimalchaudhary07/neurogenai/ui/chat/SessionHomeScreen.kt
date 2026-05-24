@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.model.ChatSessionUi
 import com.vimalchaudhary07.neurogenai.model.ChatUiState
+import com.vimalchaudhary07.neurogenai.model.WearableUiData
 import com.vimalchaudhary07.neurogenai.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -105,7 +106,11 @@ fun SessionHomeScreen(
                 }
 
                 // Heart rate wearable status ring
-                WearableStatusCard(heartRate = 72)
+                uiState.wearableData?.let { data ->
+                    if (data.isConnected) {
+                        WearableStatusCard(heartRate = data.heartRateBpm ?: 72)
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -378,7 +383,8 @@ private class MockChatViewModel : IChatViewModel {
         sessions = listOf(
             ChatSessionUi("1", "Anxiety & Breathing Patterns", System.currentTimeMillis() - 1000 * 60 * 60 * 3),
             ChatSessionUi("2", "Overcoming Procrastination", System.currentTimeMillis() - 1000 * 60 * 60 * 24 * 2)
-        )
+        ),
+        wearableData = WearableUiData(isConnected = true, heartRateBpm = 78)
     ))
     override val uiState: StateFlow<ChatUiState> = _uiState
     override fun startNewSession() {
