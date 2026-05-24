@@ -1,0 +1,28 @@
+# NeuroGen CODEOWNERS
+# @VimalChaudhary07 — PersonalPsychologist-NeuroGen
+
+# UI Agent owns these
+/app/src/main/java/com/vimalchaudhary07/neurogenai/ui/           @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/theme/        @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/navigation/   @VimalChaudhary07
+/app/src/main/res/                                                @VimalChaudhary07
+
+# Backend Agent owns these
+/app/src/main/java/com/vimalchaudhary07/neurogenai/data/         @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/domain/       @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/viewmodel/    @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/repository/   @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/llm/          @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/security/     @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/speech/       @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/wearable/     @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/notifications/ @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/di/           @VimalChaudhary07
+/app/src/main/assets/                                             @VimalChaudhary07
+
+# Shared — review before changing
+/app/src/main/java/com/vimalchaudhary07/neurogenai/model/        @VimalChaudhary07
+/app/src/main/java/com/vimalchaudhary07/neurogenai/interfaces/   @VimalChaudhary07
+/app/build.gradle                                                  @VimalChaudhary07
+/app/src/main/AndroidManifest.xml                                  @VimalChaudhary07
+/CHANGELOG.md                                                       @VimalChaudhary07

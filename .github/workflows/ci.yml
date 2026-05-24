@@ -1,0 +1,66 @@
+name: NeuroGen CI
+
+on:
+  pull_request:
+    branches: [ develop, main ]
+  push:
+    branches: [ develop ]
+
+jobs:
+  build-and-test:
+    name: Lint + Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+      - run: chmod +x gradlew
+      - run: ./gradlew lint
+      - run: ./gradlew test
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: app/build/reports/
+
+  privacy-check:
+    name: Privacy & Security Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check banned dependencies
+        run: |
+          if grep -r "com.google.firebase\|com.amplitude\|io.sentry\|com.mixpanel\|com.facebook.android" \
+            app/build.gradle app/build.gradle.kts libs.versions.toml 2>/dev/null; then
+            echo "BANNED dependency found — remove before merging"
+            exit 1
+          fi
+          echo "OK: No banned dependencies"
+
+      - name: Check unauthorized network calls
+        run: |
+          VIOLATIONS=$(grep -rn "HttpURLConnection\|OkHttpClient\|Retrofit\|HttpClient" \
+            app/src/main/java/com/vimalchaudhary07/neurogenai/ \
+            --include="*.kt" --exclude-dir=llm 2>/dev/null || true)
+          if [ -n "$VIOLATIONS" ]; then
+            echo "UNAUTHORIZED network calls found:"
+            echo "$VIOLATIONS"
+            exit 1
+          fi
+          echo "OK: No unauthorized network calls"
+
+      - name: Verify CrisisDetector is present
+        run: |
+          if ! grep -r "CrisisDetector" \
+            app/src/main/java/com/vimalchaudhary07/neurogenai/ \
+            --include="*.kt" -l; then
+            echo "CrisisDetector missing — required safety feature"
+            exit 1
+          fi
+          echo "OK: CrisisDetector present"
