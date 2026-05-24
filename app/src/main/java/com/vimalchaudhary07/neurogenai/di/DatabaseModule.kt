@@ -2,10 +2,13 @@ package com.vimalchaudhary07.neurogenai.di
 
 import android.content.Context
 import androidx.room.Room
-import com.vimalchaudhary07.neurogenai.data.local.ChatDao
-import com.vimalchaudhary07.neurogenai.data.local.MoodEntryDao
-import com.vimalchaudhary07.neurogenai.data.local.NeuroGenDatabase
-import com.vimalchaudhary07.neurogenai.data.local.UserProfileDao
+import com.vimalchaudhary07.neurogenai.data.room.NeuroGenDatabase
+import com.vimalchaudhary07.neurogenai.data.room.dao.ChatMessageDao
+import com.vimalchaudhary07.neurogenai.data.room.dao.ChatSessionDao
+import com.vimalchaudhary07.neurogenai.data.room.dao.JournalEntryDao
+import com.vimalchaudhary07.neurogenai.data.room.dao.MoodEntryDao
+import com.vimalchaudhary07.neurogenai.data.room.dao.UserProfileDao
+import com.vimalchaudhary07.neurogenai.data.room.dao.WearableSnapshotDao
 import com.vimalchaudhary07.neurogenai.security.DatabasePassphraseManager
 import dagger.Module
 import dagger.Provides
@@ -27,7 +30,7 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context,
             NeuroGenDatabase::class.java,
-            "neurogen.db",
+            "neurogenai.db",
         )
             .openHelperFactory(SupportOpenHelperFactory(passphraseManager.getOrCreatePassphrase()))
             .fallbackToDestructiveMigration(false)
@@ -38,8 +41,17 @@ object DatabaseModule {
     fun provideUserProfileDao(database: NeuroGenDatabase): UserProfileDao = database.userProfileDao()
 
     @Provides
-    fun provideChatDao(database: NeuroGenDatabase): ChatDao = database.chatDao()
+    fun provideChatSessionDao(database: NeuroGenDatabase): ChatSessionDao = database.chatSessionDao()
+
+    @Provides
+    fun provideChatMessageDao(database: NeuroGenDatabase): ChatMessageDao = database.chatMessageDao()
 
     @Provides
     fun provideMoodEntryDao(database: NeuroGenDatabase): MoodEntryDao = database.moodEntryDao()
+
+    @Provides
+    fun provideJournalEntryDao(database: NeuroGenDatabase): JournalEntryDao = database.journalEntryDao()
+
+    @Provides
+    fun provideWearableSnapshotDao(database: NeuroGenDatabase): WearableSnapshotDao = database.wearableSnapshotDao()
 }
