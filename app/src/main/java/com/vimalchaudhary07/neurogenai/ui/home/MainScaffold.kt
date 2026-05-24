@@ -22,7 +22,7 @@ import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionHomeScreen
 import com.vimalchaudhary07.neurogenai.ui.insights.MoodDashboardScreen
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenSurface
-import com.vimalchaudhary07.neurogenai.ui.util.IMoodViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
 
 @Composable
 fun MainScaffold(

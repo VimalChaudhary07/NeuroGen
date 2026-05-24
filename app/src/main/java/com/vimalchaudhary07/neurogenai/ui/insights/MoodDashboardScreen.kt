@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vimalchaudhary07.neurogenai.ui.theme.*
-import com.vimalchaudhary07.neurogenai.ui.util.IMoodViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
 import com.vimalchaudhary07.neurogenai.ui.util.MockMoodViewModel
 
 @Composable
