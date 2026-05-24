@@ -26,7 +26,10 @@ class ModelRecommendationEngine @Inject constructor(
             availableRamMb = (memoryInfo.availMem / BYTES_PER_MB).toInt(),
             cpuCoreCount = Runtime.getRuntime().availableProcessors(),
             freeStorageMb = freeStorageMb.toInt(),
-            hardwareName = listOfNotNull(Build.SOC_MODEL, Build.HARDWARE)
+            hardwareName = listOfNotNull(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else null,
+                Build.HARDWARE,
+            )
                 .distinct()
                 .joinToString(separator = " / ")
                 .ifBlank { "Unknown" },
@@ -64,7 +67,8 @@ class ModelRecommendationEngine @Inject constructor(
     }
 
     private fun isHighEndChip(): Boolean {
-        val haystack = listOfNotNull(Build.SOC_MODEL, Build.HARDWARE, Build.BOARD)
+        val socModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL else null
+        val haystack = listOfNotNull(socModel, Build.HARDWARE, Build.BOARD)
             .joinToString(separator = " ")
             .lowercase()
         return HIGH_END_CHIP_MARKERS.any { marker -> haystack.contains(marker) }
