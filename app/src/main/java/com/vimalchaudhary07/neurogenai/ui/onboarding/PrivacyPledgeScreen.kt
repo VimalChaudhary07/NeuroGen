@@ -6,14 +6,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -22,22 +23,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
+import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 
 @Composable
 fun PrivacyPledgeScreen(
+    onBack: () -> Unit,
     onPledgeAccepted: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surface
-                    )
-                )
-            )
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -52,116 +48,124 @@ fun PrivacyPledgeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f, fill = false)
             ) {
-                Spacer(modifier = Modifier.height(24.dp))
+                // Top header bar with back button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowBack,
+                            contentDescription = "Back",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
 
                 // Title
                 Text(
-                    text = "Your Privacy Pledge",
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = "Your Privacy, Our Promise",
+                    fontSize = 24.sp,
+                    fontFamily = MaterialTheme.typography.headlineMedium.fontFamily,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(28.dp))
 
-                Text(
-                    text = "No cloud. No tracking. Yours alone.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Pledge List
-                PledgeItem(
+                // The 4 pledge cards as defined in Phase 1 spec
+                PledgeCard(
                     icon = Icons.Rounded.CloudOff,
-                    title = "100% Offline Processing",
-                    description = "All AI conversations are generated directly on your phone's processor. The app functions entirely in airplane mode."
+                    title = "No Cloud Storage",
+                    description = "Your thoughts never leave this device"
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                PledgeItem(
-                    icon = Icons.Rounded.Lock,
-                    title = "Military-Grade Encryption",
-                    description = "Your chat history and mood inputs are secured on-disk using hardware-backed SQLCipher encryption."
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                PledgeItem(
+                PledgeCard(
                     icon = Icons.Rounded.PhonelinkLock,
-                    title = "Absolute Confidentiality",
-                    description = "We integrate zero external telemetry, crash reports, or trackable APIs. Your thoughts are yours alone."
+                    title = "No Internet Required",
+                    description = "Works forever in airplane mode"
                 )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                PledgeCard(
+                    icon = Icons.Rounded.Person,
+                    title = "Only You",
+                    description = "Built for one person: you"
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                PledgeCard(
+                    icon = Icons.Rounded.Lock,
+                    title = "Encrypted",
+                    description = "Military-grade encryption protects everything"
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
             }
 
-            // CTA Block
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            // Understand button
+            Button(
+                onClick = onPledgeAccepted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                )
             ) {
                 Text(
-                    text = "By continuing, you agree that NeuroGen will run as a local self-therapy assistant.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    text = "I Understand",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White
                 )
-
-                Button(
-                    onClick = onPledgeAccepted,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text(
-                        text = "I Accept & Pledge",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
 }
 
 @Composable
-fun PledgeItem(
+fun PledgeCard(
     icon: ImageVector,
     title: String,
     description: String
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(2.dp)
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+            Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .padding(top = 2.dp)
-            )
+                    .size(44.dp)
+                    .background(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                        RoundedCornerShape(12.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             
             Spacer(modifier = Modifier.width(16.dp))
             
@@ -170,16 +174,15 @@ fun PledgeItem(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
                 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    lineHeight = 20.sp
+                    color = NeutralGray
                 )
             }
         }
@@ -190,7 +193,7 @@ fun PledgeItem(
 @Composable
 fun PrivacyPledgeScreenPreviewLight() {
     NeuroGenTheme(darkTheme = false) {
-        PrivacyPledgeScreen(onPledgeAccepted = {})
+        PrivacyPledgeScreen(onBack = {}, onPledgeAccepted = {})
     }
 }
 
@@ -198,6 +201,6 @@ fun PrivacyPledgeScreenPreviewLight() {
 @Composable
 fun PrivacyPledgeScreenPreviewDark() {
     NeuroGenTheme(darkTheme = true) {
-        PrivacyPledgeScreen(onPledgeAccepted = {})
+        PrivacyPledgeScreen(onBack = {}, onPledgeAccepted = {})
     }
 }
