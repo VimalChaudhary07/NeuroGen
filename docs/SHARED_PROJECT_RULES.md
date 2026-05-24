@@ -14,14 +14,13 @@
 7. OFFLINE first — every feature works in airplane mode, forever
 8. NO agent crosses the boundary — communicate only via GitHub Issues + interfaces/
 9. COMMIT frequently — after every meaningful change, every session end
-10. UPDATE CHANGELOG.md on every push to develop
+10. UPDATE CHANGELOG.md on every push to main
 
 ---
 
 ## BRANCH STRATEGY
 ```
-main      ← production, protected, PRs from develop only
-develop   ← integration, protected, PRs from feature branches
+main      ← production, protected, PRs from main only
 ui/*      ← UI Agent features
 backend/* ← Backend Agent features
 ```
@@ -60,6 +59,6 @@ Changes to these need both agents to comment on the GitHub Issue before merge.
 
 ## GITHUB INFO
 - **Owner:** @VimalChaudhary07
-- **Repo:** https://github.com/VimalChaudhary07/PersonalPsychologist-NeuroGen
+- **Repo:** https://github.com/VimalChaudhary07/NeuroGen
 - **Package:** com.vimalchaudhary07.neurogenai
-- **Default branch:** develop
+- **Default branch:** main

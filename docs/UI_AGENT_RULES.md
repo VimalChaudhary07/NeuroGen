@@ -12,7 +12,7 @@
 - **App name:** NeuroGen
 - **Full title:** PersonalPsychologist — NeuroGen
 - **Package:** `com.vimalchaudhary07.neurogenai`
-- **GitHub repo:** `https://github.com/VimalChaudhary07/PersonalPsychologist-NeuroGen`
+- **GitHub repo:** `https://github.com/VimalChaudhary07/NeuroGen`
 - **Branch prefix:** `ui/`
 - **Tools:** Google Antigravity
 - **Philosophy:** The UI is the therapy. Build with empathy first.
@@ -224,7 +224,7 @@ val GoldBadge    = Color(0xFFFFB800)  // for Recommended badge
 - ✅ After every bug fix
 - ✅ After every color/animation/theme change
 - ✅ End of every work session
-- ✅ Update CHANGELOG.md on every push to develop
+- ✅ Update CHANGELOG.md on every push to main
 
 ### PR checklist:
 - [ ] No crash on API 26+

@@ -11,33 +11,43 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
+import androidx.compose.ui.graphics.Color
+
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = NeuroGenDarkPrimary,
+    onPrimary = Color(0xFF2E1B46),
+    primaryContainer = NeuroGenDarkPrimaryContainer,
+    onPrimaryContainer = NeuroGenPurpleContainer,
+    secondary = NeuroGenDarkSecondary,
+    onSecondary = Color(0xFF003730),
+    secondaryContainer = NeuroGenDarkSecondaryContainer,
+    onSecondaryContainer = NeuroGenTealContainer,
+    background = NeuroGenDarkBackground,
+    onBackground = Color(0xFFE8E5EC),
+    surface = NeuroGenDarkSurface,
+    onSurface = Color(0xFFE8E5EC)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = NeuroGenPurple,
     onPrimary = Color.White,
+    primaryContainer = NeuroGenPurpleContainer,
+    onPrimaryContainer = NeuroGenPurple,
+    secondary = NeuroGenTeal,
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondaryContainer = NeuroGenTealContainer,
+    onSecondaryContainer = NeuroGenTeal,
+    background = NeuroGenBackground,
+    onBackground = Color(0xFF1C1A20),
+    surface = NeuroGenSurface,
+    onSurface = Color(0xFF1C1A20)
 )
 
 @Composable
 fun NeuroGenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Dynamic color is false by default to ensure custom therapy theme branding
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -53,6 +63,7 @@ fun NeuroGenTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
+        shapes = Shapes,
         content = content
     )
 }
