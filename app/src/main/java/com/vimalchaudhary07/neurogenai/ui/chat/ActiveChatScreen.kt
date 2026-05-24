@@ -6,8 +6,10 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,16 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.BorderStroke
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.model.ChatMessageRoleUi
 import com.vimalchaudhary07.neurogenai.model.ChatMessageUi
 import com.vimalchaudhary07.neurogenai.model.ChatUiState
+import com.vimalchaudhary07.neurogenai.model.VoiceUiState
 import com.vimalchaudhary07.neurogenai.ui.theme.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun ActiveChatScreen(
@@ -46,11 +47,13 @@ fun ActiveChatScreen(
     onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val voiceUiState by viewModel.voiceState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    var dismissedBreathingBreak by remember { mutableStateOf(false) }
 
     // Auto scroll to bottom when new messages arrive
-    LaunchedEffect(uiState.messages.size, uiState.isGenerating) {
+    LaunchedEffect(uiState.messages.size, uiState.isGenerating, uiState.streamingText) {
         if (uiState.messages.isNotEmpty()) {
             listState.animateScrollToItem(uiState.messages.size - 1)
         }
@@ -113,6 +116,39 @@ fun ActiveChatScreen(
                     }
                 }
 
+                // Heart rate and Session Duration Timer
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (uiState.wearableData?.isConnected == true) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = CrisisRed,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${uiState.wearableData?.heartRateBpm ?: 72} BPM",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = formatDuration(uiState.sessionDurationSeconds),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
                 // Call helplines explicitly from chat if needed
                 IconButton(onClick = {
                     Toast.makeText(context, "Helpline menu requested", Toast.LENGTH_SHORT).show()
@@ -134,6 +170,55 @@ fun ActiveChatScreen(
                 CrisisWarningBanner()
             }
 
+            // Soft Teal Breathing Break Banner
+            AnimatedVisibility(
+                visible = uiState.breathingBreakAvailable && !dismissedBreathingBreak,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    colors = CardDefaults.cardColors(containerColor = NeuroGenTealContainer),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, NeuroGenTeal.copy(alpha = 0.2f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🌬️ You've been talking for 15 minutes. Take a breath?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                        }
+                        
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                viewModel.requestBreathingBreak()
+                                Toast.makeText(context, "Breathing exercise started", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Text("Start", color = NeuroGenTeal, fontWeight = FontWeight.Bold)
+                            }
+                            IconButton(onClick = { dismissedBreathingBreak = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Dismiss",
+                                    tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Chat Messages List
             LazyColumn(
                 state = listState,
@@ -144,13 +229,29 @@ fun ActiveChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(uiState.messages, key = { it.id }) { message ->
-                    MessageBubble(message = message)
+                    MessageBubble(
+                        message = message,
+                        onSaveQuote = { viewModel.saveMessageAsQuote(message.id) }
+                    )
                 }
 
                 // Animated Streaming/Typing indicator
                 if (uiState.isGenerating) {
                     item {
-                        TypingIndicator()
+                        if (uiState.streamingText.isNotEmpty()) {
+                            MessageBubble(
+                                message = ChatMessageUi(
+                                    id = "streaming",
+                                    sessionId = uiState.sessionId,
+                                    role = ChatMessageRoleUi.ASSISTANT,
+                                    content = uiState.streamingText,
+                                    createdAtEpochMillis = System.currentTimeMillis()
+                                ),
+                                onSaveQuote = {}
+                            )
+                        } else {
+                            TypingIndicator()
+                        }
                     }
                 }
             }
@@ -213,7 +314,7 @@ fun ActiveChatScreen(
                 if (uiState.inputText.isBlank() && !uiState.isGenerating) {
                     FloatingActionButton(
                         onClick = {
-                            Toast.makeText(context, "Voice input started", Toast.LENGTH_SHORT).show()
+                            viewModel.startVoiceInput()
                         },
                         shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.secondary,
@@ -253,6 +354,87 @@ fun ActiveChatScreen(
                             contentDescription = "Send Message",
                             modifier = Modifier.size(20.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // Voice Waveform overlay showing animated waveforms and transcripts
+        if (uiState.isVoiceListening || voiceUiState.isListening) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(32.dp)
+                ) {
+                    Text(
+                        text = "Listening...",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    
+                    Spacer(modifier = Modifier.height(32.dp))
+                    
+                    // Waveform Animation Row
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.height(80.dp)
+                    ) {
+                        val infiniteTransition = rememberInfiniteTransition(label = "waveform")
+                        val amplitudes = listOf(0.3f, 0.7f, 0.5f, 0.9f, 0.6f, 0.8f, 0.4f)
+                        amplitudes.forEachIndexed { idx, baseAmp ->
+                            val scale by infiniteTransition.animateFloat(
+                                initialValue = 0.2f,
+                                targetValue = baseAmp,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(400 + idx * 50, easing = EaseInOutSine),
+                                    repeatMode = RepeatMode.Reverse
+                                ),
+                                label = "wave_$idx"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(6.dp)
+                                    .fillMaxHeight(scale)
+                                    .clip(CircleShape)
+                                    .background(NeuroGenTeal)
+                            )
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.height(32.dp))
+                    
+                    // Partial Transcript text
+                    Text(
+                        text = voiceUiState.partialTranscript.ifBlank { "Speak to NeuroGen..." },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 22.sp
+                    )
+                    
+                    Spacer(modifier = Modifier.height(48.dp))
+                    
+                    // Tap to stop button
+                    Button(
+                        onClick = { viewModel.stopVoiceInput() },
+                        colors = ButtonDefaults.buttonColors(containerColor = CrisisRed),
+                        shape = CircleShape
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MicOff,
+                            contentDescription = "Stop listening",
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Tap to Stop", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -302,9 +484,13 @@ fun CrisisWarningBanner() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MessageBubble(message: ChatMessageUi) {
+fun MessageBubble(
+    message: ChatMessageUi,
+    onSaveQuote: (String) -> Unit
+) {
     val context = LocalContext.current
     val isUser = message.role == ChatMessageRoleUi.USER
+    var showOptions by remember { mutableStateOf(false) }
     
     val bubbleColor = if (isUser) {
         Color.White
@@ -334,12 +520,7 @@ fun MessageBubble(message: ChatMessageUi) {
         Card(
             modifier = Modifier
                 .combinedClickable(
-                    onLongClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("Copied Quote", message.content)
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
-                    },
+                    onLongClick = { showOptions = true },
                     onClick = {}
                 ),
             shape = bubbleShape,
@@ -355,6 +536,35 @@ fun MessageBubble(message: ChatMessageUi) {
                     lineHeight = 22.sp
                 )
             }
+        }
+
+        // Long press dialog options
+        if (showOptions) {
+            AlertDialog(
+                onDismissRequest = { showOptions = false },
+                title = { Text("Message Actions") },
+                text = { Text("Choose an action for this message bubble.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText("Copied Quote", message.content)
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                        showOptions = false
+                    }) {
+                        Text("Copy Text")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        onSaveQuote(message.id)
+                        Toast.makeText(context, "Saved as key quote", Toast.LENGTH_SHORT).show()
+                        showOptions = false
+                    }) {
+                        Text("Save Quote")
+                    }
+                }
+            )
         }
     }
 }
@@ -400,6 +610,17 @@ fun TypingIndicator() {
     }
 }
 
+private fun formatDuration(seconds: Int): String {
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return if (h > 0) {
+        String.format("%02d:%02d:%02d", h, m, s)
+    } else {
+        String.format("%02d:%02d", m, s)
+    }
+}
+
 // Mock interface viewmodel for Preview compiler stability
 private class MockActiveChatViewModel : IChatViewModel {
     private val _uiState = MutableStateFlow(ChatUiState(
@@ -408,16 +629,19 @@ private class MockActiveChatViewModel : IChatViewModel {
             ChatMessageUi("2", "session", ChatMessageRoleUi.USER, "I've been feeling extremely stressed about work lately.", System.currentTimeMillis())
         ),
         isGenerating = true,
-        crisisDetected = true
+        crisisDetected = false,
+        sessionDurationSeconds = 754,
+        wearableData = com.vimalchaudhary07.neurogenai.model.WearableUiData(isConnected = true, heartRateBpm = 82),
+        breathingBreakAvailable = true
     ))
     override val uiState: StateFlow<ChatUiState> = _uiState
+    override val voiceState: StateFlow<VoiceUiState> = MutableStateFlow(VoiceUiState(isListening = false, partialTranscript = ""))
     override fun startNewSession() {}
     override fun selectSession(sessionId: String) {}
     override fun updateInput(text: String) {}
     override fun sendMessage() {}
     override fun stopGeneration() {}
 }
-
 
 @Preview(showBackground = true)
 @Composable
