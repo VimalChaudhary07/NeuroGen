@@ -23,6 +23,19 @@ Both agents update this file on every push to develop.
 <!-- Backend Agent adds entries here -->
 
 ### Backend - 2026-05-24
+- [LLM] MediaPipeLlmEngine: streaming token generation via callbackFlow.
+- [Crisis] CrisisDetector: 16 keyword patterns run before every LLM call.
+- [Crisis] CrisisResponseProvider: hardcoded India + international helplines.
+- [LLM] PromptBuilder: 8-exchange sliding window with system prompt injection.
+- [Repository] ChatRepository: encrypted DB + LLM bridge.
+- [Chat] ChatViewModel: crisis check, user message persistence, prompt build, LLM stream, response save, session timer, breathing break.
+- [Speech] SpeechToTextEngine: offline STT with EXTRA_PREFER_OFFLINE=true.
+- [Speech] TextToSpeechEngine: on-device TTS with configurable speed.
+- [LLM] ModelDownloadManager: streaming download with MB progress and state Flow.
+- [ModelSetup] ModelSetupViewModel: download, activation, delete, and downloaded-state wiring.
+- [Interface] Published VoiceUiState for UI voice waveform and transcript binding.
+
+### Backend - 2026-05-24
 - Phase 1 complete
 - [Build] Hilt, Room, SQLCipher, Coroutines, MediaPipe, Health Connect, DataStore, Security Crypto, and Biometric dependencies.
 - [Database] Room schema: UserProfile, ChatSession, ChatMessage, MoodEntry, JournalEntry, WearableSnapshot.
