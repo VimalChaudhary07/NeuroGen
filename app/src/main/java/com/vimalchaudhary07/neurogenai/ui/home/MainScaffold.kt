@@ -20,12 +20,15 @@ import androidx.navigation.compose.rememberNavController
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionHomeScreen
+import com.vimalchaudhary07.neurogenai.ui.insights.MoodDashboardScreen
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenSurface
+import com.vimalchaudhary07.neurogenai.ui.util.IMoodViewModel
 
 @Composable
 fun MainScaffold(
     chatViewModel: IChatViewModel,
     authViewModel: IAuthViewModel,
+    moodViewModel: IMoodViewModel,
     userName: String = "Vimal",
     onStartChat: () -> Unit,
     onSessionSelected: (sessionId: String) -> Unit,
@@ -95,18 +98,20 @@ fun MainScaffold(
             }
             
             composable("insights") {
-                // Placeholder until Task 5 MoodDashboardScreen is fully constructed
-                Text(text = "Insights Dashboard Screen (Phase 2)", modifier = Modifier.padding(16.dp))
+                MoodDashboardScreen(
+                    viewModel = moodViewModel,
+                    onAddMoodClick = onAddMoodClick
+                )
             }
             
             composable("exercises") {
                 // Placeholder Exercise Screen
-                Text(text = "Exercise Library Screen (Phase 2)", modifier = Modifier.padding(16.dp))
+                Text(text = "Exercise Library Screen (Phase 2)", modifier = Modifier.padding(padding))
             }
             
             composable("me") {
                 // Placeholder Profile/Me Screen
-                Text(text = "Profile Screen (Phase 2)", modifier = Modifier.padding(16.dp))
+                Text(text = "Profile Screen (Phase 2)", modifier = Modifier.padding(padding))
             }
         }
     }

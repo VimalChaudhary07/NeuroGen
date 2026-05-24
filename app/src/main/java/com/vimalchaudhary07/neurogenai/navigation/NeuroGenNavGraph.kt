@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
@@ -163,7 +164,7 @@ fun NeuroGenNavGraph(
                     }
                 },
                 onViewTranscript = {
-                    Toast.makeText(backStackEntry.destination.context ?: navController.context, "Transcript view requested", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(navController.context, "Transcript view requested", Toast.LENGTH_SHORT).show()
                 }
             )
         }
