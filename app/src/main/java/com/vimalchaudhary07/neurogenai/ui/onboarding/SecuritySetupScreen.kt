@@ -72,14 +72,15 @@ fun SecuritySetupScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(24.dp)
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(20.dp))
 
