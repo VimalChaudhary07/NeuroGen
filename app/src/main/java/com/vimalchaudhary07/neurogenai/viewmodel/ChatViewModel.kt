@@ -1,95 +1,368 @@
 package com.vimalchaudhary07.neurogenai.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vimalchaudhary07.neurogenai.data.room.entity.ChatMessage
+import com.vimalchaudhary07.neurogenai.data.room.entity.ChatSession
 import com.vimalchaudhary07.neurogenai.domain.CrisisDetector
+import com.vimalchaudhary07.neurogenai.domain.CrisisResponseProvider
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
+import com.vimalchaudhary07.neurogenai.llm.PromptBuilder
 import com.vimalchaudhary07.neurogenai.model.ChatMessageRoleUi
 import com.vimalchaudhary07.neurogenai.model.ChatMessageUi
 import com.vimalchaudhary07.neurogenai.model.ChatSessionUi
 import com.vimalchaudhary07.neurogenai.model.ChatUiState
+import com.vimalchaudhary07.neurogenai.model.UiMessage
+import com.vimalchaudhary07.neurogenai.model.VoiceUiState
+import com.vimalchaudhary07.neurogenai.repository.ChatRepository
+import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
+import com.vimalchaudhary07.neurogenai.speech.SpeechToTextEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 @HiltViewModel
-class ChatViewModel @Inject constructor() : ViewModel(), IChatViewModel {
+class ChatViewModel @Inject constructor(
+    private val chatRepository: ChatRepository,
+    private val userProfileRepository: UserProfileRepository,
+    private val speechEngine: SpeechToTextEngine,
+    @param:ApplicationContext private val context: Context,
+) : ViewModel(), IChatViewModel {
     private val _uiState = MutableStateFlow(ChatUiState())
     override val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
+    private val _voiceState = MutableStateFlow(VoiceUiState())
+    override val voiceState: StateFlow<VoiceUiState> = _voiceState.asStateFlow()
+
+    private var messageObserverJob: Job? = null
+    private var sessionTimerJob: Job? = null
+    private var generationJob: Job? = null
+
+    init {
+        observeVoiceState()
+    }
+
     override fun startNewSession() {
-        val sessionId = UUID.randomUUID().toString()
-        val session = ChatSessionUi(sessionId, "New Session", System.currentTimeMillis())
-        _uiState.value = _uiState.value.copy(
-            activeSessionId = sessionId,
-            sessionId = sessionId,
-            sessions = listOf(session) + _uiState.value.sessions,
-            isSessionActive = true,
-        )
+        viewModelScope.launch {
+            val session = chatRepository.startSession()
+            _uiState.update {
+                it.copy(
+                    activeSessionId = session.id,
+                    sessionId = session.id,
+                    sessions = listOf(session.toUi()) + it.sessions,
+                    messages = emptyList(),
+                    uiMessages = emptyList(),
+                    isSessionActive = true,
+                    sessionDurationSeconds = 0,
+                    breathingBreakAvailable = false,
+                    error = null,
+                    errorMessage = null,
+                )
+            }
+            observeMessages(session.id)
+            startSessionTimer()
+        }
     }
 
     override fun selectSession(sessionId: String) {
-        _uiState.value = _uiState.value.copy(activeSessionId = sessionId, sessionId = sessionId, isSessionActive = true)
+        _uiState.update {
+            it.copy(
+                activeSessionId = sessionId,
+                sessionId = sessionId,
+                isSessionActive = true,
+                error = null,
+                errorMessage = null,
+            )
+        }
+        observeMessages(sessionId)
+        startSessionTimer()
     }
 
     override fun updateInput(text: String) {
-        _uiState.value = _uiState.value.copy(inputText = text)
+        _uiState.update { it.copy(inputText = text) }
     }
 
     override fun sendMessage() {
-        val sessionId = _uiState.value.activeSessionId ?: return
-        val content = _uiState.value.inputText.trim()
+        sendMessage(_uiState.value.inputText)
+    }
+
+    override fun sendMessage(text: String) {
+        val content = text.trim()
         if (content.isEmpty()) return
 
-        val crisisDetected = CrisisDetector.detect(content)
-        val message = ChatMessageUi(
-            id = UUID.randomUUID().toString(),
-            sessionId = sessionId,
-            role = ChatMessageRoleUi.USER,
-            content = content,
-            createdAtEpochMillis = System.currentTimeMillis(),
-            isCrisisFlagged = crisisDetected,
-        )
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages + message,
-            inputText = "",
-            crisisDetected = crisisDetected,
-            isGenerating = !crisisDetected,
-            isStreaming = !crisisDetected,
-        )
+        generationJob?.cancel()
+        generationJob = viewModelScope.launch {
+            val sessionId = ensureSessionId()
+
+            if (CrisisDetector.detect(content)) {
+                insertMessage(sessionId, ROLE_USER, content)
+                insertMessage(sessionId, ROLE_ASSISTANT, CrisisResponseProvider.message)
+                _uiState.update {
+                    it.copy(
+                        inputText = "",
+                        crisisDetected = true,
+                        isGenerating = false,
+                        isStreaming = false,
+                        streamingText = "",
+                    )
+                }
+                return@launch
+            }
+
+            insertMessage(sessionId, ROLE_USER, content)
+            _uiState.update {
+                it.copy(
+                    inputText = "",
+                    isGenerating = true,
+                    isStreaming = true,
+                    streamingText = "",
+                    error = null,
+                    errorMessage = null,
+                )
+            }
+
+            val prompt = buildPrompt()
+            var fullResponse = ""
+            chatRepository.generateResponse(prompt)
+                .catch { throwable ->
+                    _uiState.update {
+                        it.copy(
+                            isGenerating = false,
+                            isStreaming = false,
+                            streamingText = "",
+                            error = throwable.message ?: "Unable to generate response.",
+                            errorMessage = throwable.message ?: "Unable to generate response.",
+                        )
+                    }
+                }
+                .collect { token ->
+                    fullResponse += token
+                    _uiState.update { it.copy(streamingText = fullResponse) }
+                }
+
+            if (fullResponse.isNotBlank()) {
+                insertMessage(sessionId, ROLE_ASSISTANT, fullResponse)
+            }
+            _uiState.update { it.copy(isGenerating = false, isStreaming = false, streamingText = "") }
+        }
     }
 
     override fun stopGeneration() {
-        _uiState.value = _uiState.value.copy(isGenerating = false, isStreaming = false)
+        generationJob?.cancel()
+        chatRepository.cancelGeneration()
+        _uiState.update { it.copy(isGenerating = false, isStreaming = false, streamingText = "") }
     }
 
     override fun startVoiceInput() {
-        _uiState.value = _uiState.value.copy(isVoiceListening = true)
+        speechEngine.startListening()
+        _uiState.update { it.copy(isVoiceListening = true) }
     }
 
     override fun stopVoiceInput() {
-        _uiState.value = _uiState.value.copy(isVoiceListening = false, waveformAmplitude = 0f)
+        speechEngine.stopListening()
+        _uiState.update { it.copy(isVoiceListening = false, waveformAmplitude = 0f) }
     }
 
     override fun endSession() {
-        _uiState.value = _uiState.value.copy(isSessionActive = false, isGenerating = false, isStreaming = false)
+        val sessionId = _uiState.value.activeSessionId
+        sessionTimerJob?.cancel()
+        stopGeneration()
+        if (sessionId != null) {
+            viewModelScope.launch { chatRepository.endSession(sessionId, summary = "") }
+        }
+        _uiState.update { it.copy(isSessionActive = false, isVoiceListening = false, waveformAmplitude = 0f) }
     }
 
     override fun dismissCrisisAlert() {
-        _uiState.value = _uiState.value.copy(crisisDetected = false)
+        _uiState.update { it.copy(crisisDetected = false) }
     }
 
     override fun requestBreathingBreak() {
-        _uiState.value = _uiState.value.copy(breathingBreakAvailable = true)
+        _uiState.update { it.copy(breathingBreakAvailable = true) }
     }
 
     override fun saveMessageAsQuote(messageId: String) {
-        _uiState.value = _uiState.value.copy(
-            messages = _uiState.value.messages.map { message ->
-                if (message.id == messageId) message.copy(isCrisisFlagged = message.isCrisisFlagged) else message
-            },
+        _uiState.update {
+            it.copy(
+                messages = it.messages.map { message ->
+                    if (message.id == messageId) message.copy(isSavedQuote = true) else message
+                },
+                uiMessages = it.uiMessages.map { message ->
+                    if (message.id == messageId) message.copy(isSavedQuote = true) else message
+                },
+            )
+        }
+    }
+
+    private suspend fun ensureSessionId(): String {
+        _uiState.value.activeSessionId?.let { return it }
+        val session = chatRepository.startSession()
+        _uiState.update {
+            it.copy(
+                activeSessionId = session.id,
+                sessionId = session.id,
+                sessions = listOf(session.toUi()) + it.sessions,
+                isSessionActive = true,
+            )
+        }
+        observeMessages(session.id)
+        startSessionTimer()
+        return session.id
+    }
+
+    private fun observeMessages(sessionId: String) {
+        messageObserverJob?.cancel()
+        messageObserverJob = viewModelScope.launch {
+            chatRepository.getMessages(sessionId).collect { messages ->
+                _uiState.update {
+                    it.copy(
+                        messages = messages.map { message -> message.toChatMessageUi() },
+                        uiMessages = messages.map { message -> message.toUiMessage() },
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun insertMessage(sessionId: String, role: String, content: String) {
+        chatRepository.insertMessage(
+            ChatMessage(
+                id = UUID.randomUUID().toString(),
+                sessionId = sessionId,
+                role = role,
+                content = content,
+                timestamp = System.currentTimeMillis(),
+                isSavedQuote = false,
+            ),
         )
+    }
+
+    private suspend fun buildPrompt(): String {
+        val profile = userProfileRepository.getOrCreateProfile()
+        return PromptBuilder.build(
+            systemPrompt = loadSystemPrompt(),
+            userName = profile.name,
+            sessionNumber = profile.sessionCount + 1,
+            firstSessionDate = userProfileRepository.formatFirstSessionDate(profile),
+            messages = _uiState.value.uiMessages,
+            timeContext = LocalDateTime.now().toString(),
+        )
+    }
+
+    private fun loadSystemPrompt(): String =
+        context.assets.open(SYSTEM_PROMPT_ASSET).bufferedReader().use { it.readText() }
+
+    private fun startSessionTimer() {
+        sessionTimerJob?.cancel()
+        sessionTimerJob = viewModelScope.launch {
+            while (true) {
+                delay(ONE_SECOND_MS)
+                _uiState.update {
+                    val nextDuration = it.sessionDurationSeconds + 1
+                    it.copy(
+                        sessionDurationSeconds = nextDuration,
+                        breathingBreakAvailable = it.breathingBreakAvailable ||
+                            nextDuration >= BREATHING_BREAK_SECONDS,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeVoiceState() {
+        viewModelScope.launch {
+            speechEngine.state.collect { state ->
+                when (state) {
+                    SpeechToTextEngine.SttState.Idle -> {
+                        _voiceState.value = VoiceUiState()
+                        _uiState.update { it.copy(isVoiceListening = false, waveformAmplitude = 0f) }
+                    }
+                    SpeechToTextEngine.SttState.Listening -> {
+                        _voiceState.value = VoiceUiState(isListening = true)
+                        _uiState.update { it.copy(isVoiceListening = true) }
+                    }
+                    is SpeechToTextEngine.SttState.PartialResult -> {
+                        _voiceState.value = VoiceUiState(
+                            isListening = true,
+                            partialTranscript = state.text,
+                            amplitude = state.amplitude,
+                        )
+                        _uiState.update {
+                            it.copy(
+                                isVoiceListening = true,
+                                inputText = state.text,
+                                waveformAmplitude = state.amplitude,
+                            )
+                        }
+                    }
+                    is SpeechToTextEngine.SttState.FinalResult -> {
+                        _voiceState.value = VoiceUiState(partialTranscript = state.text)
+                        _uiState.update {
+                            it.copy(isVoiceListening = false, inputText = state.text, waveformAmplitude = 0f)
+                        }
+                    }
+                    is SpeechToTextEngine.SttState.Error -> {
+                        _voiceState.value = VoiceUiState()
+                        _uiState.update {
+                            it.copy(
+                                isVoiceListening = false,
+                                waveformAmplitude = 0f,
+                                error = state.message,
+                                errorMessage = state.message,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun ChatSession.toUi(): ChatSessionUi =
+        ChatSessionUi(
+            id = id,
+            title = summaryText ?: "Session",
+            updatedAtEpochMillis = endTime ?: startTime,
+        )
+
+    private fun ChatMessage.toChatMessageUi(): ChatMessageUi =
+        ChatMessageUi(
+            id = id,
+            sessionId = sessionId,
+            role = when (role) {
+                ROLE_USER -> ChatMessageRoleUi.USER
+                ROLE_ASSISTANT -> ChatMessageRoleUi.ASSISTANT
+                else -> ChatMessageRoleUi.SYSTEM
+            },
+            content = content,
+            createdAtEpochMillis = timestamp,
+            isSavedQuote = isSavedQuote,
+        )
+
+    private fun ChatMessage.toUiMessage(): UiMessage =
+        UiMessage(
+            id = id,
+            role = role,
+            content = content,
+            timestamp = timestamp,
+            isSavedQuote = isSavedQuote,
+        )
+
+    private companion object {
+        const val ROLE_USER = "user"
+        const val ROLE_ASSISTANT = "assistant"
+        const val SYSTEM_PROMPT_ASSET = "system_prompt.txt"
+        const val ONE_SECOND_MS = 1_000L
+        const val BREATHING_BREAK_SECONDS = 15 * 60
     }
 }

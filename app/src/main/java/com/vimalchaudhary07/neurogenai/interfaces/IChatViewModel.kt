@@ -1,12 +1,16 @@
 package com.vimalchaudhary07.neurogenai.interfaces
 
 import com.vimalchaudhary07.neurogenai.model.ChatUiState
+import com.vimalchaudhary07.neurogenai.model.VoiceUiState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 interface IChatViewModel {
     val uiState: StateFlow<ChatUiState>
     val chatUiState: StateFlow<ChatUiState>
         get() = uiState
+    val voiceState: StateFlow<VoiceUiState>
+        get() = MutableStateFlow(VoiceUiState())
 
     fun startNewSession()
     fun selectSession(sessionId: String)
