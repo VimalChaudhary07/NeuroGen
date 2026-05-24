@@ -1,23 +1,31 @@
 # NeuroGen Changelog
 ## PersonalPsychologist — NeuroGen | @VimalChaudhary07
 
+# NeuroGen Changelog
+## PersonalPsychologist — NeuroGen | @VimalChaudhary07
+
 Both agents update this file on every push to develop.
 
 ---
 
 ## [Unreleased]
 
-### UI - 2026-05-24
+### UI - 2026-05-24 (Phase 1 & 2)
 - [Theme] Integrated curated HSL color tokens (NeutralGray), exact rounded corner tokens, and offline-first local Nunito/Inter font families.
 - [Splash] Implemented `SplashScreen` with dynamic 600ms logo fade-in, 2000ms delay transition, and custom vector launcher assets.
 - [Welcome] Created modern `WelcomeScreen` using Nunito 32sp headline, supportive subhead, and gradient background overlays.
 - [PrivacyPledge] Built comprehensive `PrivacyPledgeScreen` detailing 4 local-first data/privacy cards with full back-navigation support.
 - [SetupProfile] Designed interactive `SetupProfileScreen` prompting user for name and single-select conversational tone chips (Warm, Balanced, Professional).
-- [SecuritySetup] Developed `SecuritySetupScreen` containing a custom 4-digit PIN pad with input dot indicators, shake anim error feedback, biometric toggles, and safety warnings.
+- [SecuritySetup] Developed `SecuritySetupScreen` containing a custom 4-digit PIN pad with input dot indicators, shake anim error feedback, biometric toggles, and safety warnings. Fixed overlap layout constraints to prevent keypad hiding the biometrics card.
 - [BiometricLock] Built fallback `BiometricLockScreen` locking UI when `authUiState.isLocked == true`, greeting user by name, and auto-invoking biometrics.
-- [ModelSelection] Developed `ModelSelectionScreen` displaying DeviceProfile, auto-expanding recommended gold badge card, collapsible list, and live download progression bars.
-- [Navigation] Structured `NeuroGenNavGraph` orchestrating transitions between all Phase 1 onboarding and security screens.
-- [Fix] Fixed compiler imports and missing reference paths in `ModelSelectionScreen`, `SecuritySetupScreen`, and `BiometricLockScreen`.
+- [ModelSelection] Developed `ModelSelectionScreen` displaying DeviceProfile, auto-expanding recommended gold badge card, collapsible list, and live download progression bars. Enabled standard automatic loading of device specifications.
+- [MainScaffold] Implemented 4-tab bottom navigation (Talk, Insights, Exercises, Me) with HSL container theme.
+- [SessionHomeScreen] Enhanced heart rate status cards to dynamically observe wearable states, and enabled quick-tap mood logging.
+- [ActiveChatScreen] Built fullscreen chat overlay supporting session duration timer counting up in real-time, live voice waveform animations during offline listening, partial transcripts, soft teal breathing break warnings, non-dismissable crisis phone call cards, and long-press dialogs for Copy & Save Quote actions.
+- [SessionSummaryScreen] Created fullscreen summary displaying completion metrics, AI summary cards, saved quotes, and final post-session mood logger.
+- [MoodDashboard] Designed streak trackers, weekly bar charts (drawing color-coded ranges in Compose), monthly grids showing intensity-based mood heatmaps, and AI therapeutic insights.
+- [MoodEntry] Developed score slider with color-shifting thumbs (red ➔ yellow ➔ green), 8-emotion wheel multi-selectors, and notes details.
+- [Navigation] Integrated `NeuroGenNavGraph` coordinating transitions between bottom-nav screens and fullscreen chat overlays.
 
 ### Backend
 <!-- Backend Agent adds entries here -->
