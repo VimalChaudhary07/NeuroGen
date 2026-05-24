@@ -37,14 +37,18 @@ class ModelRecommendationEngine @Inject constructor(
         )
     }
 
+    fun getRecommendedModelId(device: DeviceProfileUi): String = when {
+        device.totalRamMb >= 12000 -> "gemma3-9b"
+        device.totalRamMb >= 8000 -> "gemma3-4b"
+        device.totalRamMb >= 6000 -> "gemma3-2b"
+        device.totalRamMb >= 4000 -> "qwen25-1b"
+        else -> "gemma3-1b"
+    }
+
+    fun buildModelSelections(device: DeviceProfileUi): List<ModelSelectionUi> = getModelSelections(device)
+
     fun getModelSelections(device: DeviceProfileUi): List<ModelSelectionUi> {
-        val recommendedId = when {
-            device.totalRamMb >= 12000 -> "gemma3-9b"
-            device.totalRamMb >= 8000 -> "gemma3-4b"
-            device.totalRamMb >= 6000 -> "gemma3-2b"
-            device.totalRamMb >= 4000 -> "qwen25-1b"
-            else -> "gemma3-1b"
-        }
+        val recommendedId = getRecommendedModelId(device)
         val softRamLimitMb = (device.totalRamMb * 0.85).roundToInt()
 
         return MODEL_CATALOGUE

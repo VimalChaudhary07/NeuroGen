@@ -9,6 +9,14 @@ data class DeviceProfileUi(
     val freeStorageMb: Int,
     val hardwareName: String,
     val isHighEndChip: Boolean,
+    val ramDisplay: String = "${totalRamMb / 1024} GB RAM",
+    val tierLabel: String = when {
+        totalRamMb >= 12000 -> "Flagship"
+        totalRamMb >= 8000 -> "High-End"
+        totalRamMb >= 6000 -> "Mid-Range"
+        else -> "Entry-Level"
+    },
+    val freeStorageDisplay: String = "${freeStorageMb / 1024} GB free",
 )
 
 data class ModelSelectionUi(
@@ -17,6 +25,18 @@ data class ModelSelectionUi(
     val canRunOnDevice: Boolean,
     val hasEnoughStorage: Boolean,
     val warningMessage: String?,
+    val id: String = model.id,
+    val displayName: String = model.displayName,
+    val developer: String = model.developer,
+    val parameterCount: String = model.parameterCount,
+    val diskSizeDisplay: String = "${model.diskSizeMb / 1000f}".take(3) + " GB",
+    val ramRequiredDisplay: String = "${model.ramRequiredMb / 1024} GB RAM",
+    val tokensPerSecond: String = model.tokensPerSecond,
+    val qualityStars: Int = model.qualityRating,
+    val personalityScore: String = model.personalityScore,
+    val tier: String = model.tier.name,
+    val isDownloaded: Boolean = false,
+    val recommendationReason: String = model.recommendationReason,
 )
 
 data class ModelSetupUiState(
@@ -26,6 +46,7 @@ data class ModelSetupUiState(
     val downloadState: DownloadStateUi = DownloadStateUi.Idle,
     val activeModelId: String? = null,
     val downloadedModelIds: List<String> = emptyList(),
+    val isLoading: Boolean = false,
 )
 
 sealed class DownloadStateUi {

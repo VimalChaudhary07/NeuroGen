@@ -14,6 +14,18 @@ Both agents update this file on every push to develop.
 <!-- Backend Agent adds entries here -->
 
 ### Backend - 2026-05-24
+- Phase 1 complete
+- [Build] Hilt, Room, SQLCipher, Coroutines, MediaPipe, Health Connect, DataStore, Security Crypto, and Biometric dependencies.
+- [Database] Room schema: UserProfile, ChatSession, ChatMessage, MoodEntry, JournalEntry, WearableSnapshot.
+- [Security] SQLCipher + Keystore AES-256 encryption.
+- [Security] AppLockManager: biometric + PIN authentication.
+- [LLM] ModelCatalogue: 8 models across 4 tiers (Lite to Flagship).
+- [LLM] ModelRecommendationEngine: device RAM detection + soft warnings.
+- [Interface] Published IModelSetupViewModel, IChatViewModel, IAuthViewModel.
+- [Interface] Published ModelSetupUiState, ChatUiState, AuthUiState.
+- [LLM] system_prompt.txt in assets.
+
+### Backend - 2026-05-24
 - [Build] Added Hilt, Room, SQLCipher, Coroutines, MediaPipe GenAI, Health Connect, and Biometric dependencies.
 - [Database] Added Room schema v1 for UserProfile, ChatSession, ChatMessage, and MoodEntry.
 - [Security] Added Android Keystore-backed SQLCipher passphrase management and BiometricLockManager.
