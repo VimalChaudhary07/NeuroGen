@@ -12,7 +12,7 @@
 - **App name:** NeuroGen
 - **Full title:** PersonalPsychologist — NeuroGen
 - **Package:** `com.vimalchaudhary07.neurogenai`
-- **GitHub repo:** `https://github.com/VimalChaudhary07/PersonalPsychologist-NeuroGen`
+- **GitHub repo:** `https://github.com/VimalChaudhary07/NeuroGen`
 - **Branch prefix:** `backend/`
 - **Architecture:** Clean Architecture — Domain / Data / Presentation
 - **Tools:** OpenAI Codex + Claude

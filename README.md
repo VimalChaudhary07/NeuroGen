@@ -1,1 +1,1 @@
-# PersonalPsychologist-NeuroGen
+# NeuroGen

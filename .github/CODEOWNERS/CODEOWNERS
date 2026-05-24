@@ -1,5 +1,5 @@
 # NeuroGen CODEOWNERS
-# @VimalChaudhary07 — PersonalPsychologist-NeuroGen
+# @VimalChaudhary07 — NeuroGen
 
 # UI Agent owns these
 /app/src/main/java/com/vimalchaudhary07/neurogenai/ui/           @VimalChaudhary07
