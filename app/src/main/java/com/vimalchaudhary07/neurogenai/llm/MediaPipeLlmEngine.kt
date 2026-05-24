@@ -6,6 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -34,9 +35,18 @@ class MediaPipeLlmEngine @Inject constructor(
             .setMaxTokens(MAX_TOKENS)
             .build()
 
-        llmInference?.close()
-        llmInference = LlmInference.createFromOptions(context, options)
-        _isReady.value = true
+        try {
+            llmInference?.close()
+            llmInference = LlmInference.createFromOptions(context, options)
+            _isReady.value = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            llmInference?.close()
+            llmInference = null
+            _isReady.value = false
+            throw LlmInitializationException(modelId, e)
+        }
     }
 
     fun generateStream(prompt: String): Flow<String> = callbackFlow {
@@ -71,3 +81,8 @@ class MediaPipeLlmEngine @Inject constructor(
         const val MAX_TOKENS = 8192
     }
 }
+
+class LlmInitializationException(
+    modelId: String,
+    cause: Throwable,
+) : RuntimeException("Unable to initialize MediaPipe LLM engine for model '$modelId'.", cause)

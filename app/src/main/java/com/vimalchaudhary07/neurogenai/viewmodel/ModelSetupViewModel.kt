@@ -3,6 +3,7 @@ package com.vimalchaudhary07.neurogenai.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.llm.LlmInitializationException
 import com.vimalchaudhary07.neurogenai.llm.MODEL_CATALOGUE
 import com.vimalchaudhary07.neurogenai.llm.MediaPipeLlmEngine
 import com.vimalchaudhary07.neurogenai.llm.ModelDownloadManager
@@ -11,6 +12,7 @@ import com.vimalchaudhary07.neurogenai.model.DownloadStateUi
 import com.vimalchaudhary07.neurogenai.model.ModelSetupUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,9 +79,23 @@ class ModelSetupViewModel @Inject constructor(
         val model = MODEL_CATALOGUE.firstOrNull { it.id == selectedModelId } ?: return
         downloadJob?.cancel()
         downloadJob = viewModelScope.launch {
-            modelDownloadManager.downloadModel(model)
-            if (modelDownloadManager.isModelDownloaded(selectedModelId)) {
-                llmEngine.initialize(selectedModelId)
+            try {
+                modelDownloadManager.downloadModel(model)
+                if (modelDownloadManager.isModelDownloaded(selectedModelId)) {
+                    llmEngine.initialize(selectedModelId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: LlmInitializationException) {
+                _uiState.value = _uiState.value.copy(
+                    downloadState = DownloadStateUi.Failed(
+                        e.cause?.message ?: "Downloaded model could not be initialized."
+                    )
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    downloadState = DownloadStateUi.Failed(e.message ?: "Model download failed.")
+                )
             }
         }
     }
