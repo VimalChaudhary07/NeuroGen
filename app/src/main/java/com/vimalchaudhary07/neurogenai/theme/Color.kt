@@ -28,10 +28,12 @@ val MoodCalm     = Color(0xFF7DC4B8)
 // Security and system alerts
 val CrisisRed    = Color(0xFFD32F2F)
 val GoldBadge    = Color(0xFFFFB800)
+val NeutralGray  = Color(0xFF8B8B9E)
 
-// Dark theme customized replacements for smooth contrast
-val NeuroGenDarkBackground  = Color(0xFF121016) // deep charcoal purple
-val NeuroGenDarkSurface     = Color(0xFF1B1822) // subtle dark lavender card surface
+// Dark theme customized replacements for smooth contrast - exact Phase 1 tokens
+val NeuroGenDarkBackground  = Color(0xFF1A1625) // deep warm dark purple
+val NeuroGenDarkSurface     = Color(0xFF241E35) // dark purple card surface
+val NeuroGenDarkOnSurface    = Color(0xFFF3EFF8)
 val NeuroGenDarkPrimary     = Color(0xFFC7B8E1) // soft pastel purple for dark primary
 val NeuroGenDarkSecondary   = Color(0xFF8FD5C7) // light teal accent
 val NeuroGenDarkPrimaryContainer = Color(0xFF483560)

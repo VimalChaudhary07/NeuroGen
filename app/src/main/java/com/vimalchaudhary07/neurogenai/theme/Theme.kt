@@ -23,9 +23,9 @@ private val DarkColorScheme = darkColorScheme(
     secondaryContainer = NeuroGenDarkSecondaryContainer,
     onSecondaryContainer = NeuroGenTealContainer,
     background = NeuroGenDarkBackground,
-    onBackground = Color(0xFFE8E5EC),
+    onBackground = NeuroGenDarkOnSurface,
     surface = NeuroGenDarkSurface,
-    onSurface = Color(0xFFE8E5EC)
+    onSurface = NeuroGenDarkOnSurface
 )
 
 private val LightColorScheme = lightColorScheme(
