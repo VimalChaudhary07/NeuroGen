@@ -7,8 +7,17 @@ Both agents update this file on every push to develop.
 
 ## [Unreleased]
 
-### UI
-<!-- UI Agent adds entries here -->
+### UI - 2026-05-24
+- [Theme] Integrated curated HSL color tokens (NeutralGray), exact rounded corner tokens, and offline-first local Nunito/Inter font families.
+- [Splash] Implemented `SplashScreen` with dynamic 600ms logo fade-in, 2000ms delay transition, and custom vector launcher assets.
+- [Welcome] Created modern `WelcomeScreen` using Nunito 32sp headline, supportive subhead, and gradient background overlays.
+- [PrivacyPledge] Built comprehensive `PrivacyPledgeScreen` detailing 4 local-first data/privacy cards with full back-navigation support.
+- [SetupProfile] Designed interactive `SetupProfileScreen` prompting user for name and single-select conversational tone chips (Warm, Balanced, Professional).
+- [SecuritySetup] Developed `SecuritySetupScreen` containing a custom 4-digit PIN pad with input dot indicators, shake anim error feedback, biometric toggles, and safety warnings.
+- [BiometricLock] Built fallback `BiometricLockScreen` locking UI when `authUiState.isLocked == true`, greeting user by name, and auto-invoking biometrics.
+- [ModelSelection] Developed `ModelSelectionScreen` displaying DeviceProfile, auto-expanding recommended gold badge card, collapsible list, and live download progression bars.
+- [Navigation] Structured `NeuroGenNavGraph` orchestrating transitions between all Phase 1 onboarding and security screens.
+- [Fix] Fixed compiler imports and missing reference paths in `ModelSelectionScreen`, `SecuritySetupScreen`, and `BiometricLockScreen`.
 
 ### Backend
 <!-- Backend Agent adds entries here -->

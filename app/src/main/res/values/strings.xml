@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">NeuroGen</string>
+    <string name="welcome_title">NeuroGen</string>
+    <string name="welcome_subtitle">Your personal AI psychologist</string>
+    <string name="welcome_cta">Get Started</string>
+    <string name="welcome_privacy_note">Everything stays on your device. Forever.</string>
+    <string name="setup_title">Let\'s get to know you</string>
+    <string name="setup_name_hint">Your name</string>
+    <string name="setup_tone_label">How should NeuroGen speak to you?</string>
+    <string name="tone_warm">Warm &amp; Friendly</string>
+    <string name="tone_balanced">Balanced</string>
+    <string name="tone_professional">Professional</string>
 </resources>

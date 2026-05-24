@@ -7,9 +7,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 // Set of Material typography styles to start with
+import androidx.compose.ui.text.font.Font
+import com.vimalchaudhary07.neurogenai.R
+
 // Set of Material typography styles tailored for therapy context
-val NunitoFontFamily = FontFamily.SansSerif
-val InterFontFamily = FontFamily.Default
+val NunitoFontFamily = FontFamily(
+    Font(R.font.nunito_semibold, FontWeight.SemiBold)
+)
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium)
+)
 
 val Typography = Typography(
     displayLarge = TextStyle(
