@@ -8,7 +8,10 @@ import androidx.navigation.compose.rememberNavController
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
-import com.vimalchaudhary07.neurogenai.ui.chat.SessionHomeScreen
+import com.vimalchaudhary07.neurogenai.ui.home.MainScaffold
+import com.vimalchaudhary07.neurogenai.ui.chat.ActiveChatScreen
+import com.vimalchaudhary07.neurogenai.ui.chat.SessionSummaryScreen
+import com.vimalchaudhary07.neurogenai.ui.insights.MoodEntryScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.ModelSelectionScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.PrivacyPledgeScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.SetupProfileScreen
@@ -16,6 +19,7 @@ import com.vimalchaudhary07.neurogenai.ui.onboarding.SecuritySetupScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.WelcomeScreen
 import com.vimalchaudhary07.neurogenai.ui.system.BiometricLockScreen
 import com.vimalchaudhary07.neurogenai.ui.splash.SplashScreen
+import com.vimalchaudhary07.neurogenai.ui.util.MockMoodViewModel
 
 @Composable
 fun NeuroGenNavGraph(
@@ -26,6 +30,9 @@ fun NeuroGenNavGraph(
 ) {
     val navController = rememberNavController()
     var configuredName by remember { mutableStateOf("Vimal") }
+    
+    // Shared MockMoodViewModel to maintain mood states across Dashboard and Entry screens
+    val moodViewModel = remember { MockMoodViewModel() }
 
     NavHost(
         navController = navController,
@@ -113,15 +120,65 @@ fun NeuroGenNavGraph(
             )
         }
         
+        // Main App Scaffold (includes bottom navigation tabs: Talk, Insights, Exercises, Me)
         composable("home") {
-            SessionHomeScreen(
-                viewModel = chatViewModel,
+            MainScaffold(
+                chatViewModel = chatViewModel,
+                authViewModel = authViewModel,
+                moodViewModel = moodViewModel,
                 userName = configuredName,
                 onStartChat = {
-                    // In phase 1 we just redirect or navigate. In future sessions, ActiveChat is shown.
+                    navController.navigate("active_chat")
                 },
-                onSessionSelected = {
-                    // Navigates in Phase 2
+                onSessionSelected = { sessionId ->
+                    navController.navigate("active_chat")
+                },
+                onAddMoodClick = {
+                    navController.navigate("mood_entry")
+                }
+            )
+        }
+
+        // Fullscreen Active Chat Screen
+        composable("active_chat") {
+            ActiveChatScreen(
+                viewModel = chatViewModel,
+                onBack = {
+                    navController.navigate("session_summary/current") {
+                        popUpTo("active_chat") { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Fullscreen Session Summary Screen
+        composable("session_summary/{sessionId}") { backStackEntry ->
+            val sessionId = backStackEntry.arguments?.getString("sessionId").orEmpty()
+            SessionSummaryScreen(
+                viewModel = chatViewModel,
+                sessionId = sessionId,
+                onSaveSession = {
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                    }
+                },
+                onViewTranscript = {
+                    Toast.makeText(backStackEntry.destination.context ?: navController.context, "Transcript view requested", Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+
+        // Fullscreen Mood Entry Screen
+        composable("mood_entry") {
+            MoodEntryScreen(
+                viewModel = moodViewModel,
+                onBack = {
+                    navController.popBackStack()
+                },
+                onMoodLogged = {
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                    }
                 }
             )
         }
