@@ -9,7 +9,7 @@ import com.vimalchaudhary07.neurogenai.data.room.dao.JournalEntryDao
 import com.vimalchaudhary07.neurogenai.data.room.dao.MoodEntryDao
 import com.vimalchaudhary07.neurogenai.data.room.dao.UserProfileDao
 import com.vimalchaudhary07.neurogenai.data.room.dao.WearableSnapshotDao
-import com.vimalchaudhary07.neurogenai.security.DatabasePassphraseManager
+import com.vimalchaudhary07.neurogenai.security.DatabaseKeyManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,14 +25,14 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(
         @ApplicationContext context: Context,
-        passphraseManager: DatabasePassphraseManager,
+        keyManager: DatabaseKeyManager,
     ): NeuroGenDatabase {
         return Room.databaseBuilder(
             context,
             NeuroGenDatabase::class.java,
             "neurogenai.db",
         )
-            .openHelperFactory(SupportOpenHelperFactory(passphraseManager.getOrCreatePassphrase()))
+            .openHelperFactory(SupportOpenHelperFactory(keyManager.getOrCreateDatabaseKey()))
             .fallbackToDestructiveMigration(false)
             .build()
     }
