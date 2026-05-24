@@ -1,6 +1,7 @@
 package com.vimalchaudhary07.neurogenai.ui.onboarding
 
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.vimalchaudhary07.neurogenai.ui.theme.CrisisRed
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
 import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -318,8 +320,6 @@ fun SecuritySetupScreen(
         }
     }
 }
-
-import kotlinx.coroutines.delay
 
 @Preview(showBackground = true)
 @Composable
