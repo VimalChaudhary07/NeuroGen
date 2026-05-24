@@ -1,0 +1,85 @@
+package com.vimalchaudhary07.neurogenai.security
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class DatabasePassphraseManager @Inject constructor(
+    context: Context,
+) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun getOrCreatePassphrase(): ByteArray {
+        val existing = preferences.getString(KEY_ENCRYPTED_PASSPHRASE, null)
+        return if (existing != null) {
+            decrypt(existing)
+        } else {
+            val passphrase = ByteArray(PASSPHRASE_BYTES)
+            SecureRandom().nextBytes(passphrase)
+            preferences.edit()
+                .putString(KEY_ENCRYPTED_PASSPHRASE, encrypt(passphrase))
+                .apply()
+            passphrase
+        }
+    }
+
+    private fun encrypt(plainBytes: ByteArray): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val cipherText = cipher.doFinal(plainBytes)
+        return listOf(cipher.iv, cipherText)
+            .joinToString(separator = ":") { Base64.encodeToString(it, Base64.NO_WRAP) }
+    }
+
+    private fun decrypt(encodedPayload: String): ByteArray {
+        val parts = encodedPayload.split(":")
+        require(parts.size == 2) { "Invalid encrypted database passphrase payload." }
+        val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+        val cipherText = Base64.decode(parts[1], Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        return cipher.doFinal(cipherText)
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
+            return it.secretKey
+        }
+
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        val spec = KeyGenParameterSpec.Builder(
+            KEY_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(KEY_SIZE_BITS)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    private companion object {
+        const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        const val GCM_TAG_BITS = 128
+        const val KEY_ALIAS = "neurogen_sqlcipher_passphrase_key"
+        const val KEY_ENCRYPTED_PASSPHRASE = "encrypted_database_passphrase"
+        const val KEY_SIZE_BITS = 256
+        const val PASSPHRASE_BYTES = 32
+        const val PREFS_NAME = "neurogen_secure_storage"
+        const val TRANSFORMATION = "AES/GCM/NoPadding"
+    }
+}

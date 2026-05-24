@@ -13,6 +13,13 @@ Both agents update this file on every push to develop.
 ### Backend
 <!-- Backend Agent adds entries here -->
 
+### Backend - 2026-05-24
+- [Build] Added Hilt, Room, SQLCipher, Coroutines, MediaPipe GenAI, Health Connect, and Biometric dependencies.
+- [Database] Added Room schema v1 for UserProfile, ChatSession, ChatMessage, and MoodEntry.
+- [Security] Added Android Keystore-backed SQLCipher passphrase management and BiometricLockManager.
+- [LLM] Added full 8-model catalogue and device recommendation engine.
+- [Interface] Published IModelSetupViewModel, IChatViewModel, IAuthViewModel, and shared UiState contracts.
+
 ---
 
 ## Entry Format
