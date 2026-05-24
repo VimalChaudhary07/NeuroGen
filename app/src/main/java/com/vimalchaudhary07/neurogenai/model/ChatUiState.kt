@@ -34,6 +34,7 @@ data class ChatMessageUi(
     val content: String,
     val createdAtEpochMillis: Long,
     val isCrisisFlagged: Boolean = false,
+    val isSavedQuote: Boolean = false,
 )
 
 enum class ChatMessageRoleUi { USER, ASSISTANT, SYSTEM }

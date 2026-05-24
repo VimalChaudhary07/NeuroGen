@@ -15,6 +15,9 @@ object CrisisDetector {
         "better off dead",
         "end it all",
         "disappear forever",
+        "don't want to be here",
+        "life is not worth",
+        "end the pain",
     )
 
     fun detect(text: String): Boolean =
