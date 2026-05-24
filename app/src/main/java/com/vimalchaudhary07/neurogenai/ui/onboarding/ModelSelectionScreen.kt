@@ -35,6 +35,10 @@ fun ModelSelectionScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     
+    LaunchedEffect(Unit) {
+        viewModel.loadDeviceProfile()
+    }
+    
     // Sort models: recommended first, then by quality rating descending
     val sortedModels = remember(uiState.modelSelections) {
         uiState.modelSelections.sortedWith(
