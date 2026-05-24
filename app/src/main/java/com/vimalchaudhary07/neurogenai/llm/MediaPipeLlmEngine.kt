@@ -34,9 +34,14 @@ class MediaPipeLlmEngine @Inject constructor(
             .setMaxTokens(MAX_TOKENS)
             .build()
 
-        llmInference?.close()
-        llmInference = LlmInference.createFromOptions(context, options)
-        _isReady.value = true
+        try {
+            llmInference?.close()
+            llmInference = LlmInference.createFromOptions(context, options)
+            _isReady.value = true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            _isReady.value = false
+        }
     }
 
     fun generateStream(prompt: String): Flow<String> = callbackFlow {

@@ -77,9 +77,16 @@ class ModelSetupViewModel @Inject constructor(
         val model = MODEL_CATALOGUE.firstOrNull { it.id == selectedModelId } ?: return
         downloadJob?.cancel()
         downloadJob = viewModelScope.launch {
-            modelDownloadManager.downloadModel(model)
-            if (modelDownloadManager.isModelDownloaded(selectedModelId)) {
-                llmEngine.initialize(selectedModelId)
+            try {
+                modelDownloadManager.downloadModel(model)
+                if (modelDownloadManager.isModelDownloaded(selectedModelId)) {
+                    llmEngine.initialize(selectedModelId)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _uiState.value = _uiState.value.copy(
+                    downloadState = DownloadStateUi.Failed("Failed to initialize model: ${e.message}")
+                )
             }
         }
     }
