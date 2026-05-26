@@ -92,10 +92,10 @@ fun ModelSelectionScreen(
 
             // Device profile card
             uiState.deviceProfile?.let { device ->
-                val tierLabel = if (device.isHighEndChip) "Flagship Device" else "Standard Device"
                 val ramDisplay = "${device.totalRamMb / 1024} GB RAM"
-                val storageDisplay = "${(device.freeStorageMb / 1024f).toString().take(4)} GB free"
-                
+                val storageDisplay = "%.1f GB free".format(device.freeStorageMb / 1024f)
+                val chipLine = device.hardwareName.takeIf { it.isNotBlank() && it != "Unknown" }
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -119,13 +119,21 @@ fun ModelSelectionScreen(
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
                             Text(
-                                text = "📱 $tierLabel",
+                                text = "📱 ${device.tierLabel} Device",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "$ramDisplay · $storageDisplay",
+                                text = buildString {
+                                    append(ramDisplay)
+                                    append(" · ")
+                                    append(storageDisplay)
+                                    if (chipLine != null) {
+                                        append(" · ")
+                                        append(chipLine)
+                                    }
+                                },
                                 fontSize = 13.sp,
                                 color = NeutralGray
                             )
@@ -150,7 +158,7 @@ fun ModelSelectionScreen(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Divider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
                                 Text(
                                     text = " ⭐ RECOMMENDED ",
                                     fontSize = 12.sp,
@@ -158,7 +166,7 @@ fun ModelSelectionScreen(
                                     color = GoldBadge,
                                     modifier = Modifier.padding(horizontal = 8.dp)
                                 )
-                                Divider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
+                                HorizontalDivider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
                             }
                             
                             ModelCard(
@@ -191,7 +199,7 @@ fun ModelSelectionScreen(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Divider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                             Text(
                                 text = " All Models ",
                                 fontSize = 12.sp,
@@ -199,7 +207,7 @@ fun ModelSelectionScreen(
                                 color = NeutralGray,
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             )
-                            Divider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+                            HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                         }
                     }
 
@@ -323,6 +331,110 @@ fun ModelCard(
                 }
             }
 
+            // Compact download chip — always visible even when card is collapsed
+            if (!isDownloaded) {
+                when (downloadState) {
+                    is DownloadStateUi.Idle -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "%.1f GB · %s RAM".format(
+                                    model.diskSizeMb / 1024f,
+                                    "%.1f".format(model.ramRequiredMb / 1024f)
+                                ),
+                                fontSize = 12.sp,
+                                color = NeutralGray
+                            )
+                            FilledTonalButton(
+                                onClick = onDownloadTapped,
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "%.1f GB".format(model.diskSizeMb / 1024f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                    is DownloadStateUi.Downloading -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { downloadState.percent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        )
+                        Text(
+                            text = "${downloadState.percent}% · ${downloadState.downloadedMb.toInt()} / ${downloadState.totalMb.toInt()} MB",
+                            fontSize = 11.sp,
+                            color = NeutralGray,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    is DownloadStateUi.Failed -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Download failed — tap to retry",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            FilledTonalButton(
+                                onClick = onDownloadTapped,
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Retry",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    }
+                    is DownloadStateUi.Verifying -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = "Verifying…", fontSize = 12.sp, color = NeutralGray)
+                        }
+                    }
+                    is DownloadStateUi.Complete -> { /* handled by isDownloaded flag */ }
+                }
+            }
+
             // Expanded Details Block
             AnimatedVisibility(
                 visible = isExpanded,
@@ -339,19 +451,19 @@ fun ModelCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SpecStat(label = "Params", value = model.parameterCount)
-                        SpecStat(label = "Disk Size", value = "${model.diskSizeMb / 1024f} GB")
-                        SpecStat(label = "RAM Needed", value = "${model.ramRequiredMb / 1024f} GB")
+                        SpecStat(label = "Disk Size", value = "%.1f GB".format(model.diskSizeMb / 1024f))
+                        SpecStat(label = "RAM Needed", value = "%.1f GB".format(model.ramRequiredMb / 1024f))
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
-                    
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         SpecStat(label = "Speed", value = model.tokensPerSecond)
                         SpecStat(
-                            label = "Depth", 
+                            label = "Depth",
                             value = model.personalityScore,
                             highlightColor = MaterialTheme.colorScheme.secondary
                         )
@@ -429,13 +541,32 @@ fun ModelCard(
                     } else {
                         when (downloadState) {
                             is DownloadStateUi.Idle, is DownloadStateUi.Failed -> {
+                                // Show prominent error card when download failed
                                 if (downloadState is DownloadStateUi.Failed) {
-                                    Text(
-                                        text = "Failed: ${downloadState.reason}",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.padding(bottom = 6.dp)
-                                    )
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Warning,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "Download failed: ${downloadState.reason}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
                                 }
                                 Button(
                                     onClick = onDownloadTapped,
@@ -449,7 +580,7 @@ fun ModelCard(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(text = "Download ${(model.diskSizeMb / 1024f).toString().take(3)} GB")
+                                    Text(text = "Download %.1f GB".format(model.diskSizeMb / 1024f))
                                 }
                             }
                             is DownloadStateUi.Downloading -> {

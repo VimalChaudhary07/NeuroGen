@@ -1,12 +1,12 @@
 package com.vimalchaudhary07.neurogenai.ui.system
 
+import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.*
@@ -15,12 +15,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vimalchaudhary07.neurogenai.R
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
@@ -40,8 +43,10 @@ fun BiometricLockScreen(
 ) {
     val uiState by viewModel.authUiState.collectAsStateWithLifecycle()
     var pinCode by remember { mutableStateOf("") }
+    // Show PIN pad by default when biometric is not available
     var showPinOverlay by remember { mutableStateOf(!uiState.biometricAvailable) }
 
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     
     // Shake animation setup
@@ -62,17 +67,59 @@ fun BiometricLockScreen(
         }
     }
 
-    // Trigger auto biometric prompt if available
-    LaunchedEffect(uiState.biometricAvailable, uiState.biometricEnrolled) {
-        if (uiState.biometricAvailable && uiState.biometricEnrolled) {
-            viewModel.unlock()
-        }
-    }
-
     // Navigate away when unlocked
     LaunchedEffect(uiState.isLocked) {
         if (!uiState.isLocked) {
             onUnlocked()
+        }
+    }
+
+    // Build the real BiometricPrompt — only once, keyed to the activity
+    val biometricPrompt = remember(context) {
+        val activity = context as? FragmentActivity ?: return@remember null
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    viewModel.onBiometricResult(true)
+                }
+
+                override fun onAuthenticationFailed() {
+                    // A single scan failed; user can retry — do nothing
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    when (errorCode) {
+                        // User tapped "Use PIN" button or dismissed the dialog
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                        BiometricPrompt.ERROR_USER_CANCELED -> showPinOverlay = true
+                        // Lockout or other hardware error — fall back to PIN
+                        else -> {
+                            viewModel.onBiometricResult(false)
+                            showPinOverlay = true
+                        }
+                    }
+                }
+            }
+        )
+    }
+
+    val promptInfo = remember {
+        BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock NeuroGen")
+            .setSubtitle("This app belongs to $userName")
+            .setNegativeButtonText("Use PIN instead")
+            .build()
+    }
+
+    // Launch biometric prompt automatically when the screen appears
+    LaunchedEffect(uiState.biometricAvailable) {
+        if (uiState.biometricAvailable && biometricPrompt != null) {
+            showPinOverlay = false
+            biometricPrompt.authenticate(promptInfo)
+        } else {
+            showPinOverlay = true
         }
     }
 
@@ -142,7 +189,9 @@ fun BiometricLockScreen(
 
                 if (!showPinOverlay && uiState.biometricAvailable) {
                     IconButton(
-                        onClick = { viewModel.unlock() },
+                        onClick = {
+                            biometricPrompt?.authenticate(promptInfo)
+                        },
                         modifier = Modifier
                             .size(88.dp)
                             .clip(CircleShape)
@@ -150,7 +199,7 @@ fun BiometricLockScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Fingerprint,
-                            contentDescription = "Unlock",
+                            contentDescription = "Unlock with biometric",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(48.dp)
                         )
@@ -199,7 +248,7 @@ fun BiometricLockScreen(
                 }
             }
 
-            // Numeric PIN pad overlay
+            // Numeric PIN pad — shown when overlay is active or biometric unavailable
             if (showPinOverlay || !uiState.biometricAvailable) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -259,7 +308,10 @@ fun BiometricLockScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            TextButton(onClick = { showPinOverlay = false }) {
+                            TextButton(onClick = {
+                                showPinOverlay = false
+                                biometricPrompt?.authenticate(promptInfo)
+                            }) {
                                 Text(
                                     text = "Use Biometric",
                                     fontSize = 13.sp,

@@ -61,6 +61,8 @@ class AuthViewModel @Inject constructor(
 
     override fun submitPin(pin: String) {
         viewModelScope.launch {
+            // Reset error first so the UI LaunchedEffect fires again on repeated wrong attempts
+            _uiState.value = _uiState.value.copy(pinError = false)
             val valid = appLockManager.validatePin(pin)
             if (valid) {
                 unlock()
