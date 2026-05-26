@@ -32,6 +32,7 @@ class ChatRepository @Inject constructor(
             session.copy(
                 endTime = System.currentTimeMillis(),
                 summaryText = summary,
+                messageCount = chatMessageDao.countMessages(sessionId),
             ),
         )
     }
@@ -42,6 +43,12 @@ class ChatRepository @Inject constructor(
         chatMessageDao.getMessagesBySession(sessionId)
 
     suspend fun insertMessage(message: ChatMessage) = chatMessageDao.insert(message)
+
+    suspend fun getMessagesOnce(sessionId: String): List<ChatMessage> =
+        chatMessageDao.getMessagesBySessionOnce(sessionId)
+
+    suspend fun setMessageSavedQuote(messageId: String, isSavedQuote: Boolean) =
+        chatMessageDao.updateSavedQuote(messageId, isSavedQuote)
 
     fun generateResponse(prompt: String): Flow<String> = llmEngine.generateStream(prompt)
 

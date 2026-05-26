@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.model.AuthUiState
+import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
 import com.vimalchaudhary07.neurogenai.security.AppLockManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val appLockManager: AppLockManager,
+    private val userProfileRepository: UserProfileRepository,
 ) : ViewModel(), IAuthViewModel {
     private val _uiState = MutableStateFlow(AuthUiState())
     override val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
@@ -22,7 +24,10 @@ class AuthViewModel @Inject constructor(
     init {
         checkBiometricStatus()
         viewModelScope.launch {
+            val profile = userProfileRepository.getOrCreateProfile()
             _uiState.value = _uiState.value.copy(
+                userName = profile.name,
+                tonePreference = profile.tonePreference,
                 hasPinSet = appLockManager.hasPinSet(),
                 isSetupComplete = appLockManager.hasPinSet(),
             )
@@ -62,6 +67,17 @@ class AuthViewModel @Inject constructor(
             } else {
                 _uiState.value = _uiState.value.copy(pinError = true)
             }
+        }
+    }
+
+    override fun setupProfile(name: String, tonePreference: String) {
+        viewModelScope.launch {
+            userProfileRepository.updateProfileBasics(name, tonePreference)
+            _uiState.value = _uiState.value.copy(
+                userName = name.trim(),
+                tonePreference = tonePreference,
+                errorMessage = null,
+            )
         }
     }
 

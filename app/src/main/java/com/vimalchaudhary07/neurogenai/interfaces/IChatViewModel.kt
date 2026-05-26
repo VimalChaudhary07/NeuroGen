@@ -23,6 +23,8 @@ interface IChatViewModel {
     fun stopGeneration()
     fun startVoiceInput() = Unit
     fun stopVoiceInput() = Unit
+    fun speakMessage(messageId: String) = Unit
+    fun stopSpeaking() = Unit
     fun endSession() = Unit
     fun dismissCrisisAlert() = Unit
     fun requestBreathingBreak() = Unit
