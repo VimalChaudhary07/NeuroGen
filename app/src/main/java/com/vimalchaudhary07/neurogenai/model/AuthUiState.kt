@@ -11,4 +11,12 @@ data class AuthUiState(
     val hasPinSet: Boolean = false,
     val pinError: Boolean = false,
     val isSetupComplete: Boolean = false,
+    // Detailed therapy profile
+    val userAge: Int? = null,
+    val userGender: String? = null,
+    val userGoals: List<String> = emptyList(),
+    val userConditions: List<String> = emptyList(),
+    val therapyStyle: String = "supportive",
+    val connectedWearable: String? = null,
+    val isProfileComplete: Boolean = false,
 )

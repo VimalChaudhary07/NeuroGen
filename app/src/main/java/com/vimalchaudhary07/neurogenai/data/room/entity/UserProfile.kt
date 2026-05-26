@@ -13,6 +13,12 @@ data class UserProfile(
     val activeModelId: String = "",
     val moodStreak: Int = 0,
     val lastSessionAt: Long = 0L,
+    val age: Int? = null,
+    val gender: String? = null,          // "male"|"female"|"non_binary"|"prefer_not_to_say"
+    val goals: String = "",              // pipe-separated: "anxiety|stress|sleep"
+    val conditions: String = "",         // pipe-separated: "anxiety_disorder|depression"
+    val therapyStyle: String = "supportive", // "supportive"|"cbt"|"dbt"|"mindfulness"
+    val connectedWearable: String? = null,   // "health_connect"|"samsung"|"xiaomi"|etc.
 ) {
     companion object {
         const val SINGLE_USER_ID = 1

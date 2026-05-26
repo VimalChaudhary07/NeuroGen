@@ -26,7 +26,7 @@ import com.vimalchaudhary07.neurogenai.data.room.entity.WearableSnapshot
         JournalEntryFts::class,
         WearableSnapshot::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class NeuroGenDatabase : RoomDatabase() {

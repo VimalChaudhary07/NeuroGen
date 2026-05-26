@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.vimalchaudhary07.neurogenai.data.room.entity.UserProfile
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 abstract class UserProfileDao {
@@ -37,4 +38,13 @@ abstract class UserProfileDao {
 
     @Query("UPDATE user_profile SET moodStreak = :streak WHERE id = 1")
     abstract suspend fun updateMoodStreak(streak: Int)
+
+    @Query("UPDATE user_profile SET age = :age, gender = :gender, goals = :goals, conditions = :conditions, therapyStyle = :therapyStyle WHERE id = 1")
+    abstract suspend fun updateDetailedProfile(age: Int?, gender: String?, goals: String, conditions: String, therapyStyle: String)
+
+    @Query("UPDATE user_profile SET connectedWearable = :wearable WHERE id = 1")
+    abstract suspend fun updateConnectedWearable(wearable: String?)
+
+    @Query("SELECT * FROM user_profile WHERE id = 1 LIMIT 1")
+    abstract fun observeProfile(): Flow<UserProfile?>
 }

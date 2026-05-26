@@ -18,4 +18,12 @@ interface IAuthViewModel {
     fun setupProfile(name: String, tonePreference: String) = Unit
     fun setupPin(pin: String) = Unit
     fun setupBiometric(enabled: Boolean) = Unit
+    fun updateDetailedProfile(
+        age: Int?,
+        gender: String?,
+        goals: List<String>,
+        conditions: List<String>,
+        therapyStyle: String,
+    ) = Unit
+    fun connectWearable(wearableId: String?) = Unit
 }

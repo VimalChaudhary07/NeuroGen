@@ -8,9 +8,11 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IWearableViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.AuthViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.ChatViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.ModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.WearableViewModel
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -30,6 +32,9 @@ abstract class AppBindingsModule {
 
     @Binds
     abstract fun bindModelSetupViewModel(viewModel: ModelSetupViewModel): IModelSetupViewModel
+
+    @Binds
+    abstract fun bindWearableViewModel(viewModel: WearableViewModel): IWearableViewModel
 }
 
 @Module

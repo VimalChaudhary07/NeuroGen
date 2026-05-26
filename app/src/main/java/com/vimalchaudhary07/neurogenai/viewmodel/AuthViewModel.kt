@@ -96,4 +96,25 @@ class AuthViewModel @Inject constructor(
             biometricEnrolled = enabled && appLockManager.isBiometricAvailable(),
         )
     }
+
+    override fun updateDetailedProfile(
+        age: Int?,
+        gender: String?,
+        goals: List<String>,
+        conditions: List<String>,
+        therapyStyle: String,
+    ) {
+        _uiState.value = _uiState.value.copy(
+            userAge = age,
+            userGender = gender,
+            userGoals = goals,
+            userConditions = conditions,
+            therapyStyle = therapyStyle,
+            isProfileComplete = _uiState.value.userName.isNotBlank() && age != null,
+        )
+    }
+
+    override fun connectWearable(wearableId: String?) {
+        _uiState.value = _uiState.value.copy(connectedWearable = wearableId)
+    }
 }

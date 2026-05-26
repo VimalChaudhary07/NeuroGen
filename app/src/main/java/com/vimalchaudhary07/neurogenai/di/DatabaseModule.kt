@@ -36,7 +36,7 @@ object DatabaseModule {
             "neurogenai.db",
         )
             .openHelperFactory(SupportOpenHelperFactory(keyManager.getOrCreateDatabaseKey()))
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .fallbackToDestructiveMigration(false)
             .build()
     }
@@ -77,6 +77,17 @@ object DatabaseModule {
                 SELECT rowid, id, content, IFNULL(aiInsight, '') FROM `journal_entry`
                 """.trimIndent()
             )
+        }
+    }
+
+    private val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN age INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN gender TEXT DEFAULT NULL")
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN goals TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN conditions TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN therapyStyle TEXT NOT NULL DEFAULT 'supportive'")
+            db.execSQL("ALTER TABLE user_profile ADD COLUMN connectedWearable TEXT DEFAULT NULL")
         }
     }
 

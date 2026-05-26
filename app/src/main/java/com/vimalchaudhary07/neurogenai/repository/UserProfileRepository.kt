@@ -7,6 +7,7 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 @Singleton
 class UserProfileRepository @Inject constructor(
@@ -40,6 +41,30 @@ class UserProfileRepository @Inject constructor(
 
     fun formatFirstSessionDate(profile: UserProfile): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(profile.createdAt))
+    }
+
+    fun observeProfile(): Flow<UserProfile?> = userProfileDao.observeProfile()
+
+    suspend fun updateDetailedProfile(
+        age: Int?,
+        gender: String?,
+        goals: List<String>,
+        conditions: List<String>,
+        therapyStyle: String,
+    ) {
+        getOrCreateProfile()
+        userProfileDao.updateDetailedProfile(
+            age = age,
+            gender = gender,
+            goals = goals.joinToString("|"),
+            conditions = conditions.joinToString("|"),
+            therapyStyle = therapyStyle,
+        )
+    }
+
+    suspend fun updateConnectedWearable(wearableId: String?) {
+        getOrCreateProfile()
+        userProfileDao.updateConnectedWearable(wearableId)
     }
 
     private companion object {
