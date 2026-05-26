@@ -16,21 +16,30 @@ import javax.inject.Singleton
 
 @Singleton
 class DatabaseKeyManager @Inject constructor(
-    @param:ApplicationContext context: Context,
+    @param:ApplicationContext private val context: Context,
 ) {
     private val preferences = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getOrCreateDatabaseKey(): ByteArray {
         val existing = preferences.getString(KEY_ENCRYPTED_DATABASE_KEY, null)
-        return if (existing != null) {
-            decrypt(existing)
-        } else {
-            ByteArray(SQLCIPHER_KEY_BYTES).also { passphrase ->
-                SecureRandom().nextBytes(passphrase)
-                preferences.edit()
-                    .putString(KEY_ENCRYPTED_DATABASE_KEY, encrypt(passphrase))
-                    .apply()
+        if (existing != null) {
+            try {
+                return decrypt(existing)
+            } catch (e: Exception) {
+                // Decryption failed (e.g. AEADBadTagException, KeyStore credentials changed, or key lost)
+                // Clear the corrupted key, delete the bricked database, and fall through to generate a new key to avoid a crash loop.
+                preferences.edit().remove(KEY_ENCRYPTED_DATABASE_KEY).apply()
+                try {
+                    context.deleteDatabase("neurogenai.db")
+                } catch (ignored: Exception) {}
             }
+        }
+
+        return ByteArray(SQLCIPHER_KEY_BYTES).also { passphrase ->
+            SecureRandom().nextBytes(passphrase)
+            preferences.edit()
+                .putString(KEY_ENCRYPTED_DATABASE_KEY, encrypt(passphrase))
+                .apply()
         }
     }
 
@@ -54,7 +63,13 @@ class DatabaseKeyManager @Inject constructor(
 
     private fun getOrCreateWrappingKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        try {
+            (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        } catch (e: Exception) {
+            try {
+                keyStore.deleteEntry(KEY_ALIAS)
+            } catch (ignored: Exception) {}
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
