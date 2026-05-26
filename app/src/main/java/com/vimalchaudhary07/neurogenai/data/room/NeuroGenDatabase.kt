@@ -11,6 +11,7 @@ import com.vimalchaudhary07.neurogenai.data.room.dao.WearableSnapshotDao
 import com.vimalchaudhary07.neurogenai.data.room.entity.ChatMessage
 import com.vimalchaudhary07.neurogenai.data.room.entity.ChatSession
 import com.vimalchaudhary07.neurogenai.data.room.entity.JournalEntry
+import com.vimalchaudhary07.neurogenai.data.room.entity.JournalEntryFts
 import com.vimalchaudhary07.neurogenai.data.room.entity.MoodEntry
 import com.vimalchaudhary07.neurogenai.data.room.entity.UserProfile
 import com.vimalchaudhary07.neurogenai.data.room.entity.WearableSnapshot
@@ -22,9 +23,10 @@ import com.vimalchaudhary07.neurogenai.data.room.entity.WearableSnapshot
         ChatMessage::class,
         MoodEntry::class,
         JournalEntry::class,
+        JournalEntryFts::class,
         WearableSnapshot::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class NeuroGenDatabase : RoomDatabase() {

@@ -2,6 +2,8 @@ package com.vimalchaudhary07.neurogenai.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.vimalchaudhary07.neurogenai.data.room.NeuroGenDatabase
 import com.vimalchaudhary07.neurogenai.data.room.dao.ChatMessageDao
 import com.vimalchaudhary07.neurogenai.data.room.dao.ChatSessionDao
@@ -33,6 +35,7 @@ object DatabaseModule {
             "neurogenai.db",
         )
             .openHelperFactory(SupportOpenHelperFactory(keyManager.getOrCreateDatabaseKey()))
+            .addMigrations(MIGRATION_1_2)
             .fallbackToDestructiveMigration(false)
             .build()
     }
@@ -54,4 +57,25 @@ object DatabaseModule {
 
     @Provides
     fun provideWearableSnapshotDao(database: NeuroGenDatabase): WearableSnapshotDao = database.wearableSnapshotDao()
+
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE VIRTUAL TABLE IF NOT EXISTS `journal_entry_fts`
+                USING FTS4(
+                    `entryId` TEXT NOT NULL,
+                    `content` TEXT NOT NULL,
+                    `aiInsight` TEXT NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT INTO `journal_entry_fts`(`rowid`, `entryId`, `content`, `aiInsight`)
+                SELECT rowid, id, content, IFNULL(aiInsight, '') FROM `journal_entry`
+                """.trimIndent()
+            )
+        }
+    }
 }

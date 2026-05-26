@@ -1,0 +1,162 @@
+package com.vimalchaudhary07.neurogenai.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.vimalchaudhary07.neurogenai.data.room.entity.JournalEntry
+import com.vimalchaudhary07.neurogenai.interfaces.IJournalViewModel
+import com.vimalchaudhary07.neurogenai.model.JournalEntryUi
+import com.vimalchaudhary07.neurogenai.model.JournalUiState
+import com.vimalchaudhary07.neurogenai.repository.JournalRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+class JournalViewModel @Inject constructor(
+    private val journalRepository: JournalRepository,
+) : ViewModel(), IJournalViewModel {
+    private val _uiState = MutableStateFlow(JournalUiState())
+    override val uiState: StateFlow<JournalUiState> = _uiState.asStateFlow()
+
+    private var entriesJob: Job? = null
+
+    init {
+        loadEntries()
+    }
+
+    override fun loadEntries() {
+        entriesJob?.cancel()
+        entriesJob = viewModelScope.launch {
+            journalRepository.observeEntries()
+                .catch { throwable ->
+                    _uiState.update {
+                        it.copy(errorMessage = throwable.message ?: "Unable to load journal entries.")
+                    }
+                }
+                .collect { entries ->
+                    val uiEntries = entries.map { it.toUi() }
+                    _uiState.update {
+                        it.copy(
+                            entries = uiEntries,
+                            filteredEntries = if (it.searchQuery.isBlank()) uiEntries else it.filteredEntries,
+                        )
+                    }
+                }
+        }
+    }
+
+    override fun updateDraftContent(content: String) {
+        _uiState.update { it.copy(draftContent = content) }
+    }
+
+    override fun saveEntry(content: String, moodScore: Int?) {
+        val cleanContent = content.trim()
+        if (cleanContent.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Journal entry cannot be empty.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+            runCatching { journalRepository.saveEntry(cleanContent, moodScore) }
+                .onSuccess { savedEntry ->
+                    _uiState.update {
+                        it.copy(
+                            selectedEntry = savedEntry.toUi(),
+                            draftContent = "",
+                            isSaving = false,
+                        )
+                    }
+                }
+                .onFailure { throwable ->
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = throwable.message ?: "Unable to save journal entry.",
+                        )
+                    }
+                }
+        }
+    }
+
+    override fun selectEntry(entryId: String) {
+        viewModelScope.launch {
+            runCatching { journalRepository.selectEntry(entryId) }
+                .onSuccess { entry ->
+                    _uiState.update { it.copy(selectedEntry = entry?.toUi()) }
+                }
+                .onFailure { throwable ->
+                    _uiState.update {
+                        it.copy(errorMessage = throwable.message ?: "Unable to open journal entry.")
+                    }
+                }
+        }
+    }
+
+    override fun searchEntries(query: String) {
+        entriesJob?.cancel()
+        val cleanQuery = query.trim()
+        _uiState.update { it.copy(searchQuery = cleanQuery, isSearching = cleanQuery.isNotBlank()) }
+        if (cleanQuery.isBlank()) {
+            loadEntries()
+            return
+        }
+
+        entriesJob = viewModelScope.launch {
+            journalRepository.searchEntries(cleanQuery)
+                .catch { throwable ->
+                    _uiState.update {
+                        it.copy(
+                            isSearching = false,
+                            errorMessage = throwable.message ?: "Unable to search journal entries.",
+                        )
+                    }
+                }
+                .collect { entries ->
+                    _uiState.update {
+                        it.copy(
+                            filteredEntries = entries.map { entry -> entry.toUi() },
+                            isSearching = false,
+                        )
+                    }
+                }
+        }
+    }
+
+    override fun clearSearch() {
+        _uiState.update {
+            it.copy(searchQuery = "", filteredEntries = it.entries, isSearching = false)
+        }
+        loadEntries()
+    }
+
+    override fun deleteEntry(entryId: String) {
+        viewModelScope.launch {
+            runCatching { journalRepository.deleteEntry(entryId) }
+                .onFailure { throwable ->
+                    _uiState.update {
+                        it.copy(errorMessage = throwable.message ?: "Unable to delete journal entry.")
+                    }
+                }
+        }
+    }
+
+    override fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    private fun JournalEntry.toUi(): JournalEntryUi =
+        JournalEntryUi(
+            id = id,
+            timestamp = timestamp,
+            content = content,
+            moodScore = moodScore,
+            aiInsight = aiInsight,
+        )
+}

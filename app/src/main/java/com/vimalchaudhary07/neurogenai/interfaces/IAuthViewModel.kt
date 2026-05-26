@@ -15,6 +15,7 @@ interface IAuthViewModel {
         if (success) unlock() else lock()
     }
     fun submitPin(pin: String) = Unit
+    fun setupProfile(name: String, tonePreference: String) = Unit
     fun setupPin(pin: String) = Unit
     fun setupBiometric(enabled: Boolean) = Unit
 }
