@@ -10,6 +10,16 @@ Both agents update this file on every push to develop.
 
 ## [Unreleased]
 
+### UI - 2026-05-26 (Bug Fixes)
+- [Fix] BiometricLockScreen: replaced fake `viewModel.unlock()` auto-call with a real `androidx.biometric.BiometricPrompt` dialog. App no longer unlocks itself without user interaction. "Use PIN instead" / "Use Biometric" buttons switch between modes correctly.
+- [Fix] AuthViewModel: reset `pinError = false` at start of each `submitPin()` so repeated wrong PIN attempts correctly re-trigger the shake animation in the UI.
+- [Fix] ModelSelectionScreen: compact Download button now always visible on collapsed model cards (no longer hidden inside expanded section only). Shows disk size + RAM requirement inline. Progress bar and Retry chip also shown in collapsed state.
+- [Fix] ModelSelectionScreen: GB values now formatted to 1 decimal place (`2.8 GB` instead of `2.734375 GB`) across all spec stats and download button labels.
+- [Fix] ModelSelectionScreen: device profile card now shows precise tier label (Flagship / High-End / Mid-Range / Entry-Level) and actual SoC chip name from `hardwareName`, instead of binary Flagship vs Standard.
+- [Fix] ModelSelectionScreen: download failure now shows a prominent `errorContainer` Card with reason, instead of tiny red text. Inline Retry chip also added.
+- [Fix] ModelSelectionScreen: replaced 4× deprecated `Divider()` calls with `HorizontalDivider()`.
+- [Fix] ModelCatalogue: all 8 model `downloadUrl` fields updated to direct HuggingFace `/resolve/main/` links pointing to real `.task` / `.gguf` files (Gemma 3 1B + 4B → `litert-community` MediaPipe `.task`; others → `bartowski`/`TheBloke`/`Qwen` Q4_K_M GGUF). Previous URLs pointed to repo landing pages and caused silent download failures.
+
 ### UI - 2026-05-24 (Phase 1 & 2)
 - [Theme] Integrated curated HSL color tokens (NeutralGray), exact rounded corner tokens, and offline-first local Nunito/Inter font families.
 - [Splash] Implemented `SplashScreen` with dynamic 600ms logo fade-in, 2000ms delay transition, and custom vector launcher assets.
