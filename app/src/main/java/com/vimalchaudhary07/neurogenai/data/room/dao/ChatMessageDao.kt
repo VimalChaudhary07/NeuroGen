@@ -14,4 +14,13 @@ interface ChatMessageDao {
 
     @Query("SELECT * FROM chat_message WHERE sessionId = :sessionId ORDER BY timestamp ASC")
     fun getMessagesBySession(sessionId: String): Flow<List<ChatMessage>>
+
+    @Query("SELECT * FROM chat_message WHERE sessionId = :sessionId ORDER BY timestamp ASC")
+    suspend fun getMessagesBySessionOnce(sessionId: String): List<ChatMessage>
+
+    @Query("UPDATE chat_message SET isSavedQuote = :isSavedQuote WHERE id = :messageId")
+    suspend fun updateSavedQuote(messageId: String, isSavedQuote: Boolean)
+
+    @Query("SELECT COUNT(*) FROM chat_message WHERE sessionId = :sessionId")
+    suspend fun countMessages(sessionId: String): Int
 }

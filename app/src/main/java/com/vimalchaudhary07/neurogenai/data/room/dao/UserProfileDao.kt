@@ -25,4 +25,16 @@ abstract class UserProfileDao {
 
     @Query("SELECT * FROM user_profile WHERE id = 1 LIMIT 1")
     abstract suspend fun getProfile(): UserProfile?
+
+    @Query("UPDATE user_profile SET name = :name, tonePreference = :tonePreference WHERE id = 1")
+    abstract suspend fun updateProfileBasics(name: String, tonePreference: String)
+
+    @Query("UPDATE user_profile SET activeModelId = :modelId WHERE id = 1")
+    abstract suspend fun updateActiveModel(modelId: String)
+
+    @Query("UPDATE user_profile SET sessionCount = sessionCount + 1, lastSessionAt = :endedAt WHERE id = 1")
+    abstract suspend fun incrementSessionCount(endedAt: Long)
+
+    @Query("UPDATE user_profile SET moodStreak = :streak WHERE id = 1")
+    abstract suspend fun updateMoodStreak(streak: Int)
 }

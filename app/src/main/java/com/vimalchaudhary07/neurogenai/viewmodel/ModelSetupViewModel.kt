@@ -10,6 +10,7 @@ import com.vimalchaudhary07.neurogenai.llm.ModelDownloadManager
 import com.vimalchaudhary07.neurogenai.llm.ModelRecommendationEngine
 import com.vimalchaudhary07.neurogenai.model.DownloadStateUi
 import com.vimalchaudhary07.neurogenai.model.ModelSetupUiState
+import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ class ModelSetupViewModel @Inject constructor(
     private val recommendationEngine: ModelRecommendationEngine,
     private val modelDownloadManager: ModelDownloadManager,
     private val llmEngine: MediaPipeLlmEngine,
+    private val userProfileRepository: UserProfileRepository,
 ) : ViewModel(), IModelSetupViewModel {
     private val _uiState = MutableStateFlow(ModelSetupUiState())
     override val uiState: StateFlow<ModelSetupUiState> = _uiState.asStateFlow()
@@ -83,6 +85,7 @@ class ModelSetupViewModel @Inject constructor(
                 modelDownloadManager.downloadModel(model)
                 if (modelDownloadManager.isModelDownloaded(selectedModelId)) {
                     llmEngine.initialize(selectedModelId)
+                    userProfileRepository.setActiveModel(selectedModelId)
                 }
             } catch (e: CancellationException) {
                 throw e

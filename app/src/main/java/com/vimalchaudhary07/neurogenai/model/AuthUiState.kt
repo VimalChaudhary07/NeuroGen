@@ -6,6 +6,8 @@ data class AuthUiState(
     val biometricEnrolled: Boolean = false,
     val isAuthenticating: Boolean = false,
     val errorMessage: String? = null,
+    val userName: String = "",
+    val tonePreference: String = "warm",
     val hasPinSet: Boolean = false,
     val pinError: Boolean = false,
     val isSetupComplete: Boolean = false,

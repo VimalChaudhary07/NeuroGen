@@ -18,6 +18,26 @@ class UserProfileRepository @Inject constructor(
         }
     }
 
+    suspend fun updateProfileBasics(name: String, tonePreference: String) {
+        getOrCreateProfile()
+        userProfileDao.updateProfileBasics(name = name.trim().ifBlank { DEFAULT_NAME }, tonePreference = tonePreference)
+    }
+
+    suspend fun setActiveModel(modelId: String) {
+        getOrCreateProfile()
+        userProfileDao.updateActiveModel(modelId)
+    }
+
+    suspend fun recordSessionEnded(endedAt: Long = System.currentTimeMillis()) {
+        getOrCreateProfile()
+        userProfileDao.incrementSessionCount(endedAt)
+    }
+
+    suspend fun updateMoodStreak(streak: Int) {
+        getOrCreateProfile()
+        userProfileDao.updateMoodStreak(streak)
+    }
+
     fun formatFirstSessionDate(profile: UserProfile): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(profile.createdAt))
     }

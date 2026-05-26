@@ -18,6 +18,7 @@ import com.vimalchaudhary07.neurogenai.model.VoiceUiState
 import com.vimalchaudhary07.neurogenai.repository.ChatRepository
 import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
 import com.vimalchaudhary07.neurogenai.speech.SpeechToTextEngine
+import com.vimalchaudhary07.neurogenai.speech.TextToSpeechEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDateTime
@@ -37,6 +38,7 @@ class ChatViewModel @Inject constructor(
     private val chatRepository: ChatRepository,
     private val userProfileRepository: UserProfileRepository,
     private val speechEngine: SpeechToTextEngine,
+    private val textToSpeechEngine: TextToSpeechEngine,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel(), IChatViewModel {
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -63,6 +65,7 @@ class ChatViewModel @Inject constructor(
                     sessions = listOf(session.toUi()) + it.sessions,
                     messages = emptyList(),
                     uiMessages = emptyList(),
+                    sessionSummary = "",
                     isSessionActive = true,
                     sessionDurationSeconds = 0,
                     breathingBreakAvailable = false,
@@ -179,7 +182,12 @@ class ChatViewModel @Inject constructor(
         sessionTimerJob?.cancel()
         stopGeneration()
         if (sessionId != null) {
-            viewModelScope.launch { chatRepository.endSession(sessionId, summary = "") }
+            viewModelScope.launch {
+                val summary = buildSessionSummary(sessionId)
+                chatRepository.endSession(sessionId, summary = summary)
+                userProfileRepository.recordSessionEnded()
+                _uiState.update { it.copy(sessionSummary = summary) }
+            }
         }
         _uiState.update { it.copy(isSessionActive = false, isVoiceListening = false, waveformAmplitude = 0f) }
     }
@@ -193,6 +201,9 @@ class ChatViewModel @Inject constructor(
     }
 
     override fun saveMessageAsQuote(messageId: String) {
+        viewModelScope.launch {
+            chatRepository.setMessageSavedQuote(messageId, true)
+        }
         _uiState.update {
             it.copy(
                 messages = it.messages.map { message ->
@@ -203,6 +214,17 @@ class ChatViewModel @Inject constructor(
                 },
             )
         }
+    }
+
+    override fun speakMessage(messageId: String) {
+        val message = _uiState.value.messages.firstOrNull { it.id == messageId } ?: return
+        textToSpeechEngine.speak(message.content)
+        _uiState.update { it.copy(isSpeaking = true) }
+    }
+
+    override fun stopSpeaking() {
+        textToSpeechEngine.stop()
+        _uiState.update { it.copy(isSpeaking = false) }
     }
 
     private suspend fun ensureSessionId(): String {
@@ -262,6 +284,38 @@ class ChatViewModel @Inject constructor(
 
     private fun loadSystemPrompt(): String =
         context.assets.open(SYSTEM_PROMPT_ASSET).bufferedReader().use { it.readText() }
+
+    private suspend fun buildSessionSummary(sessionId: String): String {
+        val messages = chatRepository.getMessagesOnce(sessionId)
+            .filter { it.role == ROLE_USER || it.role == ROLE_ASSISTANT }
+        if (messages.isEmpty()) {
+            return "No messages were exchanged in this session."
+        }
+
+        val userMessages = messages.filter { it.role == ROLE_USER }
+        val assistantMessages = messages.filter { it.role == ROLE_ASSISTANT }
+        val firstConcern = userMessages.firstOrNull()?.content?.take(MAX_SUMMARY_SNIPPET_LENGTH)
+        val latestConcern = userMessages.lastOrNull()?.content?.take(MAX_SUMMARY_SNIPPET_LENGTH)
+        val quoteCount = messages.count { it.isSavedQuote }
+        return buildString {
+            append("Session included ${userMessages.size} user messages and ${assistantMessages.size} NeuroGen responses.")
+            if (!firstConcern.isNullOrBlank()) {
+                append(" Opening concern: \"")
+                append(firstConcern)
+                append("\".")
+            }
+            if (!latestConcern.isNullOrBlank() && latestConcern != firstConcern) {
+                append(" Later focus: \"")
+                append(latestConcern)
+                append("\".")
+            }
+            if (quoteCount > 0) {
+                append(" Saved key moments: ")
+                append(quoteCount)
+                append(".")
+            }
+        }
+    }
 
     private fun startSessionTimer() {
         sessionTimerJob?.cancel()
@@ -364,5 +418,6 @@ class ChatViewModel @Inject constructor(
         const val SYSTEM_PROMPT_ASSET = "system_prompt.txt"
         const val ONE_SECOND_MS = 1_000L
         const val BREATHING_BREAK_SECONDS = 15 * 60
+        const val MAX_SUMMARY_SNIPPET_LENGTH = 120
     }
 }
