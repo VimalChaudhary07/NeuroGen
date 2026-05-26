@@ -52,6 +52,13 @@ fun ActiveChatScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var dismissedBreathingBreak by remember { mutableStateOf(false) }
+    var speakingMessageId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(uiState.isSpeaking) {
+        if (!uiState.isSpeaking) {
+            speakingMessageId = null
+        }
+    }
 
     // Auto scroll to bottom when new messages arrive
     LaunchedEffect(uiState.messages.size, uiState.isGenerating, uiState.streamingText) {
@@ -230,9 +237,20 @@ fun ActiveChatScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(uiState.messages, key = { it.id }) { message ->
+                    val isMessageSpeaking = uiState.isSpeaking && speakingMessageId == message.id
                     MessageBubble(
                         message = message,
-                        onSaveQuote = { viewModel.saveMessageAsQuote(message.id) }
+                        onSaveQuote = { viewModel.saveMessageAsQuote(message.id) },
+                        isSpeaking = isMessageSpeaking,
+                        onSpeakClick = {
+                            if (isMessageSpeaking) {
+                                viewModel.stopSpeaking()
+                                speakingMessageId = null
+                            } else {
+                                viewModel.speakMessage(message.id)
+                                speakingMessageId = message.id
+                            }
+                        }
                     )
                 }
 
@@ -487,7 +505,9 @@ fun CrisisWarningBanner() {
 @Composable
 fun MessageBubble(
     message: ChatMessageUi,
-    onSaveQuote: (String) -> Unit
+    onSaveQuote: (String) -> Unit,
+    isSpeaking: Boolean = false,
+    onSpeakClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val isUser = message.role == ChatMessageRoleUi.USER
@@ -536,6 +556,26 @@ fun MessageBubble(
                     color = MaterialTheme.colorScheme.onBackground,
                     lineHeight = 22.sp
                 )
+                if (!isUser && message.id != "streaming") {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onSpeakClick,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isSpeaking) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                                contentDescription = if (isSpeaking) "Stop reading" else "Read message aloud",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 

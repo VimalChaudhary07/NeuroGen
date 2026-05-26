@@ -19,20 +19,24 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IJournalViewModel
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionHomeScreen
 import com.vimalchaudhary07.neurogenai.ui.insights.MoodDashboardScreen
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenSurface
-import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
 
 @Composable
 fun MainScaffold(
     chatViewModel: IChatViewModel,
     authViewModel: IAuthViewModel,
     moodViewModel: IMoodViewModel,
+    journalViewModel: IJournalViewModel,
     userName: String = "Vimal",
     onStartChat: () -> Unit,
     onSessionSelected: (sessionId: String) -> Unit,
     onAddMoodClick: () -> Unit,
+    onAddJournalEntry: () -> Unit,
+    onSelectJournalEntry: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -100,7 +104,10 @@ fun MainScaffold(
             composable("insights") {
                 MoodDashboardScreen(
                     viewModel = moodViewModel,
-                    onAddMoodClick = onAddMoodClick
+                    journalViewModel = journalViewModel,
+                    onAddMoodClick = onAddMoodClick,
+                    onAddJournalEntry = onAddJournalEntry,
+                    onSelectJournalEntry = onSelectJournalEntry
                 )
             }
             

@@ -14,6 +14,8 @@ import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
 import com.vimalchaudhary07.neurogenai.viewmodel.AuthViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.ChatViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.ModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.MoodViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.JournalViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -21,6 +23,8 @@ class MainActivity : ComponentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val modelSetupViewModel: ModelSetupViewModel by viewModels()
     private val chatViewModel: ChatViewModel by viewModels()
+    private val moodViewModel: MoodViewModel by viewModels()
+    private val journalViewModel: JournalViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +36,8 @@ class MainActivity : ComponentActivity() {
                         authViewModel = authViewModel,
                         modelSetupViewModel = modelSetupViewModel,
                         chatViewModel = chatViewModel,
+                        moodViewModel = moodViewModel,
+                        journalViewModel = journalViewModel,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }

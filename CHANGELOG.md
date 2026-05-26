@@ -26,6 +26,12 @@ Both agents update this file on every push to develop.
 - [MoodDashboard] Designed streak trackers, weekly bar charts (drawing color-coded ranges in Compose), monthly grids showing intensity-based mood heatmaps, and AI therapeutic insights.
 - [MoodEntry] Developed score slider with color-shifting thumbs (red ➔ yellow ➔ green), 8-emotion wheel multi-selectors, and notes details.
 - [Navigation] Integrated `NeuroGenNavGraph` coordinating transitions between bottom-nav screens and fullscreen chat overlays.
+- [Migration] Migrated temporary local mood mock interfaces to utilize the official backend-published contracts (`IMoodViewModel`, `MoodUiState`).
+- [Wiring] Connected profile name/tone onboarding screens to `AuthViewModel.setupProfile` to persist profile name and tone preference in Room database, successfully gretting user by name dynamically on app relaunch.
+- [Insights] Designed secondary swipeable tabs ("Mood Trends" & "Daily Journal") in `MoodDashboardScreen`, offering inline searching and viewing of journal entries.
+- [Journal] Built fullscreen `JournalEntryScreen` with title editing, custom mood slider score, AI insight cards, and STT voice dictation.
+- [TTS] Embedded speaker playback toggles in AI chat bubbles linking to `ChatViewModel.speakMessage`.
+- [Transcript] Replaced Session Summary's Toast with a scrollable fullscreen AlertDialog listing the full message transcript.
 
 ### Backend
 <!-- Backend Agent adds entries here -->

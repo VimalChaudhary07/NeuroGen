@@ -51,6 +51,7 @@ fun SessionSummaryScreen(
     }
 
     val mockSummary = "We explored feelings of workplace anxiety and set actionable breathing targets to practice when heart rate spikes occur. You identified key triggers related to deadlines and reframed negative automatic thoughts successfully."
+    var showTranscriptDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -116,7 +117,7 @@ fun SessionSummaryScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = mockSummary,
+                            text = uiState.sessionSummary.ifBlank { mockSummary },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             lineHeight = 22.sp
@@ -247,10 +248,71 @@ fun SessionSummaryScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                TextButton(onClick = onViewTranscript) {
+                TextButton(onClick = { showTranscriptDialog = true }) {
                     Text("View Full Transcript", color = NeutralGray)
                 }
             }
+        }
+
+        if (showTranscriptDialog) {
+            AlertDialog(
+                onDismissRequest = { showTranscriptDialog = false },
+                title = {
+                    Text(
+                        text = "Full Session Transcript",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                },
+                text = {
+                    Box(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(uiState.messages) { msg ->
+                                val isAssistant = msg.role == com.vimalchaudhary07.neurogenai.model.ChatMessageRoleUi.ASSISTANT
+                                val roleLabel = if (isAssistant) "NeuroGen" else "You"
+                                val bubbleColor = if (isAssistant) {
+                                    if (androidx.compose.foundation.isSystemInDarkTheme()) {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    } else {
+                                        NeuroGenPurpleContainer.copy(alpha = 0.4f)
+                                    }
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                }
+                                
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = bubbleColor)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Text(
+                                            text = roleLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isAssistant) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = msg.content,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showTranscriptDialog = false }) {
+                        Text("Close")
+                    }
+                }
+            )
         }
     }
 }

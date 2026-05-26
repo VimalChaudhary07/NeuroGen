@@ -9,10 +9,13 @@ import androidx.navigation.compose.rememberNavController
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
+import com.vimalchaudhary07.neurogenai.interfaces.IJournalViewModel
 import com.vimalchaudhary07.neurogenai.ui.home.MainScaffold
 import com.vimalchaudhary07.neurogenai.ui.chat.ActiveChatScreen
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionSummaryScreen
 import com.vimalchaudhary07.neurogenai.ui.insights.MoodEntryScreen
+import com.vimalchaudhary07.neurogenai.ui.journal.JournalEntryScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.ModelSelectionScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.PrivacyPledgeScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.SetupProfileScreen
@@ -20,20 +23,20 @@ import com.vimalchaudhary07.neurogenai.ui.onboarding.SecuritySetupScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.WelcomeScreen
 import com.vimalchaudhary07.neurogenai.ui.system.BiometricLockScreen
 import com.vimalchaudhary07.neurogenai.ui.splash.SplashScreen
-import com.vimalchaudhary07.neurogenai.ui.util.MockMoodViewModel
 
 @Composable
 fun NeuroGenNavGraph(
     authViewModel: IAuthViewModel,
     modelSetupViewModel: IModelSetupViewModel,
     chatViewModel: IChatViewModel,
+    moodViewModel: IMoodViewModel,
+    journalViewModel: IJournalViewModel,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
-    var configuredName by remember { mutableStateOf("Vimal") }
     
-    // Shared MockMoodViewModel to maintain mood states across Dashboard and Entry screens
-    val moodViewModel = remember { MockMoodViewModel() }
+    val authState by authViewModel.uiState.collectAsState()
+    val configuredName = authState.userName.ifBlank { "User" }
 
     NavHost(
         navController = navController,
@@ -92,7 +95,7 @@ fun NeuroGenNavGraph(
         composable("setup_profile") {
             SetupProfileScreen(
                 onProfileSetupComplete = { name, tone ->
-                    configuredName = name
+                    authViewModel.setupProfile(name, tone)
                     navController.navigate("security_setup")
                 }
             )
@@ -127,6 +130,7 @@ fun NeuroGenNavGraph(
                 chatViewModel = chatViewModel,
                 authViewModel = authViewModel,
                 moodViewModel = moodViewModel,
+                journalViewModel = journalViewModel,
                 userName = configuredName,
                 onStartChat = {
                     navController.navigate("active_chat")
@@ -136,6 +140,12 @@ fun NeuroGenNavGraph(
                 },
                 onAddMoodClick = {
                     navController.navigate("mood_entry")
+                },
+                onAddJournalEntry = {
+                    navController.navigate("journal_entry/new")
+                },
+                onSelectJournalEntry = { entryId ->
+                    navController.navigate("journal_entry/$entryId")
                 }
             )
         }
@@ -163,9 +173,7 @@ fun NeuroGenNavGraph(
                         popUpTo("home") { inclusive = true }
                     }
                 },
-                onViewTranscript = {
-                    Toast.makeText(navController.context, "Transcript view requested", Toast.LENGTH_SHORT).show()
-                }
+                onViewTranscript = {}
             )
         }
 
@@ -177,6 +185,24 @@ fun NeuroGenNavGraph(
                     navController.popBackStack()
                 },
                 onMoodLogged = {
+                    navController.navigate("home") {
+                        popUpTo("home") { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Fullscreen Journal Entry Screen
+        composable("journal_entry/{entryId}") { backStackEntry ->
+            val entryId = backStackEntry.arguments?.getString("entryId").orEmpty()
+            JournalEntryScreen(
+                viewModel = journalViewModel,
+                chatViewModel = chatViewModel,
+                entryId = entryId,
+                onBack = {
+                    navController.popBackStack()
+                },
+                onSave = {
                     navController.navigate("home") {
                         popUpTo("home") { inclusive = true }
                     }
