@@ -29,6 +29,7 @@ object DatabaseModule {
         @ApplicationContext context: Context,
         keyManager: DatabaseKeyManager,
     ): NeuroGenDatabase {
+        loadSqlCipherNativeLibrary()
         return Room.databaseBuilder(
             context,
             NeuroGenDatabase::class.java,
@@ -78,4 +79,14 @@ object DatabaseModule {
             )
         }
     }
+
+    @Synchronized
+    private fun loadSqlCipherNativeLibrary() {
+        if (!sqlCipherLoaded) {
+            System.loadLibrary("sqlcipher")
+            sqlCipherLoaded = true
+        }
+    }
+
+    private var sqlCipherLoaded = false
 }
