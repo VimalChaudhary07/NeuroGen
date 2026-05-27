@@ -30,6 +30,22 @@ class SecurePreferencesManager @Inject constructor(
 
     private val PIN_HASH_KEY        = stringPreferencesKey("auth_pin_hash")
     private val BIOMETRIC_ENABLED   = booleanPreferencesKey("auth_biometric_enabled")
+    private val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
+
+    // ── Onboarding ───────────────────────────────────────────────────────────
+
+    /** Returns true if the user has completed initial profile/model onboarding. */
+    suspend fun isOnboardingComplete(): Boolean {
+        val result = dataStore.data.map { it[ONBOARDING_COMPLETE] ?: false }.first()
+        Log.d(TAG, "isOnboardingComplete=$result")
+        return result
+    }
+
+    /** Persists onboarding completion status. */
+    suspend fun setOnboardingComplete(complete: Boolean) {
+        dataStore.edit { it[ONBOARDING_COMPLETE] = complete }
+        Log.d(TAG, "onboardingComplete set to $complete")
+    }
 
     // ── PIN ──────────────────────────────────────────────────────────────────
 

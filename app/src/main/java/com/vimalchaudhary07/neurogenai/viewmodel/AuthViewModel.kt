@@ -44,12 +44,12 @@ class AuthViewModel @Inject constructor(
                 biometricAvailable = biometricAvailable,
                 // Only lock if a PIN actually exists
                 isLocked = authResult.hasPinSet,
-                isSetupComplete = authResult.hasPinSet,
+                isSetupComplete = authResult.onboardingComplete,
                 userName = profile?.name ?: "",
                 tonePreference = profile?.tonePreference ?: "warm",
             )
 
-            Log.d(TAG, "AUTH_DEBUG: hasPinSet=${authResult.hasPinSet} | biometricEnabled=${authResult.biometricEnabled} | biometricAvailable=$biometricAvailable | keystoreResult=${authResult.keystoreValidationResult}")
+            Log.d(TAG, "AUTH_DEBUG: hasPinSet=${authResult.hasPinSet} | biometricEnabled=${authResult.biometricEnabled} | biometricAvailable=$biometricAvailable | keystoreResult=${authResult.keystoreValidationResult} | onboardingComplete=${authResult.onboardingComplete}")
         }
     }
 
@@ -181,5 +181,13 @@ class AuthViewModel @Inject constructor(
 
     override fun connectWearable(wearableId: String?) {
         _uiState.value = _uiState.value.copy(connectedWearable = wearableId)
+    }
+
+    override fun completeOnboarding() {
+        viewModelScope.launch(Dispatchers.IO) {
+            authRepository.setOnboardingComplete(true)
+            _uiState.value = _uiState.value.copy(isSetupComplete = true)
+            Log.d(TAG, "Onboarding complete saved")
+        }
     }
 }

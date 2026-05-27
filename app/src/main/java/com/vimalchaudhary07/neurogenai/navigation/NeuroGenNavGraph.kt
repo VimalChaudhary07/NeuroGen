@@ -31,6 +31,7 @@ import com.vimalchaudhary07.neurogenai.ui.onboarding.WelcomeScreen
 import com.vimalchaudhary07.neurogenai.ui.splash.SplashScreen
 import com.vimalchaudhary07.neurogenai.ui.system.BiometricLockScreen
 import com.vimalchaudhary07.neurogenai.ui.settings.ModelManagementScreen
+import com.vimalchaudhary07.neurogenai.ui.settings.SecurityScreen
 
 @Composable
 fun NeuroGenNavGraph(
@@ -72,8 +73,7 @@ fun NeuroGenNavGraph(
                     })
 
                     when {
-                        // Auth state not loaded yet — this should not happen after 2s splash,
-                        // but route to welcome as a safe fallback rather than the lock screen.
+                        // Auth state not loaded yet
                         !state.isStateLoaded -> {
                             Log.w("AUTH_DEBUG", "State not loaded after splash — routing to welcome as safe default")
                             navController.navigate("welcome") {
@@ -81,14 +81,21 @@ fun NeuroGenNavGraph(
                             }
                         }
 
-                        // Fresh install / no PIN set → onboarding flow
-                        !state.hasPinSet -> {
+                        // Fresh install / onboarding incomplete → onboarding flow
+                        !state.isSetupComplete -> {
                             navController.navigate("welcome") {
                                 popUpTo("splash") { inclusive = true }
                             }
                         }
 
-                        // Returning user with PIN → lock screen
+                        // Onboarding complete but PIN is disabled → directly to home
+                        !state.hasPinSet -> {
+                            navController.navigate("home") {
+                                popUpTo("splash") { inclusive = true }
+                            }
+                        }
+
+                        // Onboarding complete and PIN is set → lock screen
                         else -> {
                             navController.navigate("lock") {
                                 popUpTo("splash") { inclusive = true }
@@ -147,6 +154,7 @@ fun NeuroGenNavGraph(
             ModelSelectionScreen(
                 viewModel = modelSetupViewModel,
                 onSetupComplete = {
+                    authViewModel.completeOnboarding()
                     navController.navigate("home") {
                         popUpTo("welcome") { inclusive = true }
                     }
@@ -170,6 +178,7 @@ fun NeuroGenNavGraph(
                 onAddJournalEntry = { navController.navigate("journal_entry/new") },
                 onSelectJournalEntry = { entryId -> navController.navigate("journal_entry/$entryId") },
                 onNavigateToModelManagement = { navController.navigate("model_management") },
+                onNavigateToSecurity = { navController.navigate("security_settings") },
             )
         }
 
@@ -228,6 +237,13 @@ fun NeuroGenNavGraph(
         composable("model_management") {
             ModelManagementScreen(
                 viewModel = modelSetupViewModel,
+                onBack = { navController.popBackStack() },
+            )
+        }
+
+        composable("security_settings") {
+            SecurityScreen(
+                viewModel = authViewModel,
                 onBack = { navController.popBackStack() },
             )
         }

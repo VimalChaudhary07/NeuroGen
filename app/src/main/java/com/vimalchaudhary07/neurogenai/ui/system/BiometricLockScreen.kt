@@ -2,19 +2,16 @@ package com.vimalchaudhary07.neurogenai.ui.system
 
 import android.util.Log
 import androidx.biometric.BiometricPrompt
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,10 +42,10 @@ import kotlinx.coroutines.launch
 private const val TAG = "BiometricLockScreen"
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Root screen — decides which mode to show based on biometricEnabled flag
-//
-//  CASE 1: biometricEnabled=true  → show fingerprint UI first, "Use PIN" button
-//  CASE 2: biometricEnabled=false → show PIN pad directly
+//  Lock Screen — displays the secure PIN pad by default.
+//  If biometric is enabled, immediately triggers the native biometric prompt
+//  which overlays this screen. If canceled/dismissed, the user is already
+//  on the PIN pad.
 // ─────────────────────────────────────────────────────────────────────────────
 @Composable
 fun BiometricLockScreen(
@@ -57,7 +54,6 @@ fun BiometricLockScreen(
     onUnlocked: () -> Unit,
 ) {
     val uiState by viewModel.authUiState.collectAsStateWithLifecycle()
-    var showPinPad by remember { mutableStateOf(!uiState.biometricEnabled) }
     var pinCode by remember { mutableStateOf("") }
 
     val context = LocalContext.current
@@ -100,26 +96,9 @@ fun BiometricLockScreen(
                 }
                 override fun onAuthenticationFailed() {
                     Log.d(TAG, "Biometric attempt failed — user can retry")
-                    // Single attempt failed — do NOT switch to PIN yet, let user retry
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     Log.d(TAG, "Biometric error: $errorCode - $errString")
-                    when (errorCode) {
-                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-                        BiometricPrompt.ERROR_USER_CANCELED -> {
-                            // User pressed "Use PIN Instead" or back
-                            showPinPad = true
-                        }
-                        BiometricPrompt.ERROR_LOCKOUT,
-                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> {
-                            // Too many failures — force PIN
-                            showPinPad = true
-                        }
-                        else -> {
-                            // Hardware error — fall back to PIN
-                            showPinPad = true
-                        }
-                    }
                 }
             },
         )
@@ -129,23 +108,20 @@ fun BiometricLockScreen(
         BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock NeuroGen")
             .setSubtitle("This app belongs to $userName")
-            // Must use setNegativeButtonText when NOT using DEVICE_CREDENTIAL
             .setNegativeButtonText("Use PIN Instead")
             .setAllowedAuthenticators(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .build()
     }
 
-    // Auto-launch biometric when screen first appears (if biometric enabled)
+    // Auto-launch biometric prompt when screen first appears if biometric is enabled
     LaunchedEffect(uiState.biometricEnabled) {
-        if (uiState.biometricEnabled && biometricPrompt != null && !showPinPad) {
+        if (uiState.biometricEnabled && biometricPrompt != null) {
             Log.d(TAG, "Auto-launching biometric prompt")
             biometricPrompt.authenticate(promptInfo)
-        } else if (!uiState.biometricEnabled) {
-            showPinPad = true
         }
     }
 
-    // ── UI ────────────────────────────────────────────────────────────────────
+    // ── UI Layout ─────────────────────────────────────────────────────────────
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -163,49 +139,33 @@ fun BiometricLockScreen(
 
             LockScreenHeader(userName = userName)
 
-            AnimatedContent(
-                targetState = showPinPad,
-                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                label = "lock_mode_transition",
+            // PINdots / Error message
+            Box(
                 modifier = Modifier.weight(1f),
-            ) { inPinMode ->
-                if (!inPinMode && uiState.biometricEnabled) {
-                    // ── Biometric mode ────────────────────────────────────────
-                    BiometricModeContent(
-                        pinError = uiState.pinError,
-                        onTapFingerprint = { biometricPrompt?.authenticate(promptInfo) },
-                        onUsePinInstead = { showPinPad = true },
-                    )
-                } else {
-                    // ── PIN mode ──────────────────────────────────────────────
-                    PinModeContent(
-                        pinError = uiState.pinError,
-                        pinCode = pinCode,
-                        shakeOffset = shakeOffset.value,
-                    )
-                }
+                contentAlignment = Alignment.Center,
+            ) {
+                PinModeContent(
+                    pinError = uiState.pinError,
+                    pinCode = pinCode,
+                    shakeOffset = shakeOffset.value,
+                )
             }
 
-            // PIN numpad — shown in pin mode
-            if (showPinPad) {
-                Column {
-                    NumericKeypad(
-                        onDigit = { digit ->
-                            if (pinCode.length < 4) {
-                                pinCode += digit
-                                if (pinCode.length == 4) viewModel.submitPin(pinCode)
-                            }
-                        },
-                        onBack = { if (pinCode.isNotEmpty()) pinCode = pinCode.dropLast(1) },
-                        onClear = { pinCode = "" },
-                        showBiometricLink = uiState.biometricEnabled,
-                        onSwitchToBiometric = {
-                            showPinPad = false
-                            pinCode = ""
-                            biometricPrompt?.authenticate(promptInfo)
-                        },
-                    )
-                }
+            // PIN Keypad grid with embedded fingerprint button (if enabled)
+            Column {
+                NumericKeypad(
+                    onDigit = { digit ->
+                        if (pinCode.length < 4) {
+                            pinCode += digit
+                            if (pinCode.length == 4) viewModel.submitPin(pinCode)
+                        }
+                    },
+                    onBack = { if (pinCode.isNotEmpty()) pinCode = pinCode.dropLast(1) },
+                    showBiometricLink = uiState.biometricEnabled,
+                    onSwitchToBiometric = {
+                        biometricPrompt?.authenticate(promptInfo)
+                    },
+                )
             }
         }
     }
@@ -240,66 +200,6 @@ private fun LockScreenHeader(userName: String) {
             color = NeutralGray,
             textAlign = TextAlign.Center,
         )
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// BiometricModeContent — fingerprint icon + "Use PIN Instead"
-// ─────────────────────────────────────────────────────────────────────────────
-@Composable
-private fun BiometricModeContent(
-    pinError: Boolean,
-    onTapFingerprint: () -> Unit,
-    onUsePinInstead: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        if (pinError) {
-            Text(
-                text = "Authentication failed",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = CrisisRed,
-                modifier = Modifier.padding(bottom = 16.dp),
-            )
-        }
-
-        // Fingerprint tap button
-        IconButton(
-            onClick = onTapFingerprint,
-            modifier = Modifier
-                .size(96.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Fingerprint,
-                contentDescription = "Unlock with fingerprint",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(52.dp),
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("Touch to unlock", fontSize = 14.sp, color = NeutralGray)
-
-        Spacer(Modifier.height(32.dp))
-
-        // "Use PIN Instead" — clearly visible secondary action
-        OutlinedButton(
-            onClick = onUsePinInstead,
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Text(
-                text = "Use PIN Instead",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
     }
 }
 
@@ -364,74 +264,102 @@ private fun PinDots(pinCode: String, pinError: Boolean, shakeOffset: Float) {
 private fun NumericKeypad(
     onDigit: (String) -> Unit,
     onBack: () -> Unit,
-    onClear: () -> Unit,
     showBiometricLink: Boolean,
     onSwitchToBiometric: () -> Unit,
 ) {
-    val rows = listOf(
-        listOf("1", "2", "3"),
-        listOf("4", "5", "6"),
-        listOf("7", "8", "9"),
-        listOf("Clear", "0", "Back"),
-    )
-
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        rows.forEach { row ->
+        // Rows 1, 2, 3
+        val digitRows = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9")
+        )
+
+        digitRows.forEach { row ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                row.forEach { label ->
-                    KeypadCell(label = label, onTap = {
-                        when (label) {
-                            "Clear" -> onClear()
-                            "Back"  -> onBack()
-                            else    -> onDigit(label)
-                        }
-                    })
+                row.forEach { digit ->
+                    KeypadCell(
+                        onClick = { onDigit(digit) }
+                    ) {
+                        Text(
+                            text = digit,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         }
 
-        if (showBiometricLink) {
-            Spacer(Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onSwitchToBiometric) {
+        // Row 4: Biometric (left), 0 (center), Backspace (right)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Left cell: Fingerprint button if enabled, otherwise empty space
+            if (showBiometricLink) {
+                KeypadCell(
+                    onClick = onSwitchToBiometric,
+                    isTransparent = true
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Fingerprint,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        contentDescription = "Trigger fingerprint",
                         tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Use Fingerprint", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
+            } else {
+                Spacer(modifier = Modifier.size(68.dp))
+            }
+
+            // Center cell: 0
+            KeypadCell(
+                onClick = { onDigit("0") }
+            ) {
+                Text(
+                    text = "0",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            // Right cell: Backspace button
+            KeypadCell(
+                onClick = onBack,
+                isTransparent = true
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                    contentDescription = "Backspace",
+                    tint = NeutralGray,
+                    modifier = Modifier.size(24.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun KeypadCell(label: String, onTap: () -> Unit) {
-    val isAction = label == "Clear" || label == "Back"
+private fun KeypadCell(
+    onClick: () -> Unit,
+    isTransparent: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
+) {
     Box(
         modifier = Modifier
             .size(68.dp)
             .clip(CircleShape)
             .background(
-                if (isAction) Color.Transparent
+                if (isTransparent) Color.Transparent
                 else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
             )
-            .clickable(onClick = onTap),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            fontSize = if (isAction) 14.sp else 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isAction) NeutralGray else MaterialTheme.colorScheme.primary,
-        )
-    }
+        content = content
+    )
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

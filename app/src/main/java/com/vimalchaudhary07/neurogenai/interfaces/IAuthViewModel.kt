@@ -36,4 +36,7 @@ interface IAuthViewModel {
         therapyStyle: String,
     ) = Unit
     fun connectWearable(wearableId: String?) = Unit
+
+    // ── Onboarding ────────────────────────────────────────────────────────────
+    fun completeOnboarding() = Unit
 }

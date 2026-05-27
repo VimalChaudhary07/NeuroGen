@@ -22,7 +22,7 @@ private const val TAG = "AuthRepository"
  */
 @Singleton
 class AuthRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val prefs: SecurePreferencesManager,
     private val keystoreManager: KeystoreManager,
 ) {
@@ -35,8 +35,9 @@ class AuthRepository @Inject constructor(
     suspend fun loadAuthState(): AuthLoadResult {
         val hasPinSet = prefs.hasPinSet()
         val biometricEnabled = prefs.getBiometricEnabled()
+        val onboardingComplete = prefs.isOnboardingComplete()
 
-        Log.d(TAG, "loadAuthState: hasPinSet=$hasPinSet biometricEnabled=$biometricEnabled")
+        Log.d(TAG, "loadAuthState: hasPinSet=$hasPinSet biometricEnabled=$biometricEnabled onboardingComplete=$onboardingComplete")
 
         // Validate keystore vs DataStore consistency and fix any issues
         val keystoreResult = keystoreManager.validateAndCleanup(hasPinSet, biometricEnabled)
@@ -55,9 +56,10 @@ class AuthRepository @Inject constructor(
             hasPinSet = hasPinSet,
             biometricEnabled = finalBiometricEnabled,
             keystoreValidationResult = keystoreResult,
+            onboardingComplete = onboardingComplete,
         )
 
-        Log.d(TAG, "AUTH_DEBUG: hasPinSet=${result.hasPinSet} | biometricEnabled=${result.biometricEnabled} | keystoreResult=$keystoreResult")
+        Log.d(TAG, "AUTH_DEBUG: hasPinSet=${result.hasPinSet} | biometricEnabled=${result.biometricEnabled} | keystoreResult=$keystoreResult | onboardingComplete=$onboardingComplete")
         return result
     }
 
@@ -102,6 +104,10 @@ class AuthRepository @Inject constructor(
         Log.d(TAG, "Biometric disabled")
     }
 
+    suspend fun setOnboardingComplete(complete: Boolean) {
+        prefs.setOnboardingComplete(complete)
+    }
+
     // ── Full reset ────────────────────────────────────────────────────────────
 
     /**
@@ -119,4 +125,5 @@ data class AuthLoadResult(
     val hasPinSet: Boolean,
     val biometricEnabled: Boolean,
     val keystoreValidationResult: KeystoreValidationResult,
+    val onboardingComplete: Boolean,
 )
