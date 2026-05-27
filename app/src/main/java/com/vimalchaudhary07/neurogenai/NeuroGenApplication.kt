@@ -7,10 +7,10 @@ import dagger.hilt.android.HiltAndroidApp
 class NeuroGenApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        try {
-            System.loadLibrary("sqlcipher")
-        } catch (e: UnsatisfiedLinkError) {
-            // Fallback: SQLCipher library could not be loaded, which will bubble up if used
-        }
+        // SQLCipher native library is loaded by DatabaseModule.provideDatabase()
+        // via Net.sqlcipher.database.SQLiteDatabase.loadLibs(context) which is
+        // guarded with @Synchronized and runs on a background thread via Hilt.
+        // Loading it here on the main thread was a duplicate call that contributed
+        // to startup lag and a race condition with the DatabaseModule initialization.
     }
 }

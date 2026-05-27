@@ -2,65 +2,46 @@ package com.vimalchaudhary07.neurogenai.security
 
 import android.content.Context
 import androidx.biometric.BiometricManager
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
+/**
+ * In-memory lock/unlock state tracker.
+ *
+ * Simplified: all persistent auth data moved to [SecurePreferencesManager].
+ * This class only tracks the runtime lock state for the current app session.
+ *
+ * Starts UNLOCKED — AuthViewModel sets the correct lock state after loading
+ * from [AuthRepository]. Starting LOCKED caused the BiometricLockScreen to
+ * appear before we knew whether a PIN was ever set.
+ */
 @Singleton
 class AppLockManager @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val prefs: DataStore<Preferences>,
 ) {
     sealed class LockState {
         data object Locked : LockState()
         data object Unlocked : LockState()
     }
 
-    private val _lockState = MutableStateFlow<LockState>(LockState.Locked)
+    // Starts UNLOCKED — AuthViewModel sets real state after IO load
+    private val _lockState = MutableStateFlow<LockState>(LockState.Unlocked)
     val lockState: StateFlow<LockState> = _lockState.asStateFlow()
 
-    fun unlock() {
-        _lockState.value = LockState.Unlocked
-    }
+    fun unlock() { _lockState.value = LockState.Unlocked }
+    fun lock()   { _lockState.value = LockState.Locked   }
 
-    fun lock() {
-        _lockState.value = LockState.Locked
-    }
-
+    /**
+     * Checks if the device hardware supports biometric authentication
+     * and if the user has enrolled fingerprints/face.
+     */
     fun isBiometricAvailable(): Boolean {
         val manager = BiometricManager.from(context)
         return manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
             BiometricManager.BIOMETRIC_SUCCESS
     }
-
-    suspend fun hasPinSet(): Boolean =
-        prefs.data.map { preferences -> preferences[PIN_HASH_KEY] != null }.first()
-
-    suspend fun validatePin(enteredPin: String): Boolean {
-        val storedHash = prefs.data.map { preferences -> preferences[PIN_HASH_KEY] }.first()
-        return storedHash != null && storedHash == enteredPin.sha256()
-    }
-
-    suspend fun savePin(pin: String) {
-        prefs.edit { preferences -> preferences[PIN_HASH_KEY] = pin.sha256() }
-    }
-
-    companion object {
-        val PIN_HASH_KEY = stringPreferencesKey("pin_hash")
-    }
-}
-
-private fun String.sha256(): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(toByteArray(Charsets.UTF_8))
-    return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
 }

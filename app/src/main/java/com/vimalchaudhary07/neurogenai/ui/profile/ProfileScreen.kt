@@ -30,11 +30,16 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WatchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,6 +53,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -85,6 +92,7 @@ private val Red = Color(0xFFD95F5F)
 fun ProfileScreen(
     authViewModel: IAuthViewModel,
     wearableViewModel: IWearableViewModel,
+    onNavigateToModelManagement: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val authState by authViewModel.uiState.collectAsState()
@@ -422,6 +430,35 @@ fun ProfileScreen(
                 }
             }
 
+            // ── Security Settings ─────────────────────────────────────────
+            if (authState.hasPinSet) {
+                SecuritySettingsSection(
+                    authViewModel = authViewModel,
+                    authState = authState,
+                )
+            }
+
+            // ── AI Model Management ───────────────────────────────────────
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onNavigateToModelManagement() },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("🤖", fontSize = 20.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("AI Model Management", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Purple)
+                        Text("Download, switch, or delete AI models", fontSize = 12.sp, color = NeutralGray)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = NeutralGray, modifier = Modifier.size(18.dp))
+                }
+            }
+
             // ── Save Button ──────────────────────────────────────────────
             Button(
                 onClick = {
@@ -666,5 +703,141 @@ private fun ProfileSection(
             }
             content()
         }
+    }
+}
+
+// ── Security Settings Section ─────────────────────────────────────────────────
+
+@Composable
+private fun SecuritySettingsSection(
+    authViewModel: IAuthViewModel,
+    authState: com.vimalchaudhary07.neurogenai.model.AuthUiState,
+) {
+    var showRemovePinDialog by remember { mutableStateOf(false) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = Purple,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Security",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = Purple,
+                )
+            }
+
+            // ── Fingerprint toggle ────────────────────────────────────────
+            if (authState.biometricAvailable) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Fingerprint, null, tint = Purple, modifier = Modifier.size(20.dp))
+                        Column {
+                            Text(
+                                text = "Fingerprint Unlock",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = if (authState.biometricEnabled) "Enabled — tap to disable" else "Disabled — tap to enable",
+                                fontSize = 12.sp,
+                                color = NeutralGray,
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = authState.biometricEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled) authViewModel.enableBiometric()
+                            else authViewModel.disableBiometric()
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = Purple,
+                        ),
+                    )
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+            }
+
+            // ── Remove PIN ────────────────────────────────────────────────
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showRemovePinDialog = true }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LockOpen,
+                    contentDescription = null,
+                    tint = Red,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Remove PIN", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Red)
+                    Text("App will open without authentication", fontSize = 12.sp, color = NeutralGray)
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = NeutralGray, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+
+    // ── Remove PIN Confirmation Dialog ────────────────────────────────────────
+    if (showRemovePinDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemovePinDialog = false },
+            icon = { Icon(Icons.Rounded.DeleteForever, null, tint = Red) },
+            title = { Text("Remove PIN?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "This will remove your PIN and disable fingerprint unlock. " +
+                        "The app will open directly without any authentication.",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        authViewModel.removePin()
+                        showRemovePinDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Red),
+                ) {
+                    Text("Remove PIN", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemovePinDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

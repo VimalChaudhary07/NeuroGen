@@ -8,16 +8,26 @@ interface IAuthViewModel {
     val authUiState: StateFlow<AuthUiState>
         get() = uiState
 
-    fun checkBiometricStatus()
+    // ── Lock / Unlock ─────────────────────────────────────────────────────────
     fun unlock()
     fun lock()
     fun onBiometricResult(success: Boolean) {
-        if (success) unlock() else lock()
+        if (success) unlock() else Unit
     }
+
+    // ── PIN ───────────────────────────────────────────────────────────────────
     fun submitPin(pin: String) = Unit
-    fun setupProfile(name: String, tonePreference: String) = Unit
     fun setupPin(pin: String) = Unit
+    fun removePin() = Unit
+
+    // ── Biometric ─────────────────────────────────────────────────────────────
+    fun checkBiometricStatus() = Unit
     fun setupBiometric(enabled: Boolean) = Unit
+    fun enableBiometric() = Unit
+    fun disableBiometric() = Unit
+
+    // ── Profile ───────────────────────────────────────────────────────────────
+    fun setupProfile(name: String, tonePreference: String) = Unit
     fun updateDetailedProfile(
         age: Int?,
         gender: String?,

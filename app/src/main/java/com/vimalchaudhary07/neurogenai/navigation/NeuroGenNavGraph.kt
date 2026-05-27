@@ -1,6 +1,13 @@
 package com.vimalchaudhary07.neurogenai.navigation
 
+import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -23,6 +30,7 @@ import com.vimalchaudhary07.neurogenai.ui.onboarding.SetupProfileScreen
 import com.vimalchaudhary07.neurogenai.ui.onboarding.WelcomeScreen
 import com.vimalchaudhary07.neurogenai.ui.splash.SplashScreen
 import com.vimalchaudhary07.neurogenai.ui.system.BiometricLockScreen
+import com.vimalchaudhary07.neurogenai.ui.settings.ModelManagementScreen
 
 @Composable
 fun NeuroGenNavGraph(
@@ -47,9 +55,45 @@ fun NeuroGenNavGraph(
     ) {
         composable("splash") {
             SplashScreen(
+                isAuthStateLoaded = authState.isStateLoaded,
                 onSplashComplete = {
-                    navController.navigate("lock") {
-                        popUpTo("splash") { inclusive = true }
+                    // We MUST wait for auth state to finish loading from DataStore/DB.
+                    // Without this check, we routed with hasPinSet=false (default) before
+                    // the real value arrived, sending returning users to onboarding.
+                    // The ViewModel's init {} runs on IO — state arrives within ~100ms.
+                    // SplashScreen gives us 2000ms, so this is always ready in time.
+                    val state = authViewModel.authUiState.value
+
+                    Log.d("AUTH_DEBUG", buildString {
+                        append("isStateLoaded=${state.isStateLoaded} | ")
+                        append("hasPinSet=${state.hasPinSet} | ")
+                        append("isLocked=${state.isLocked} | ")
+                        append("biometricAvailable=${state.biometricAvailable}")
+                    })
+
+                    when {
+                        // Auth state not loaded yet — this should not happen after 2s splash,
+                        // but route to welcome as a safe fallback rather than the lock screen.
+                        !state.isStateLoaded -> {
+                            Log.w("AUTH_DEBUG", "State not loaded after splash — routing to welcome as safe default")
+                            navController.navigate("welcome") {
+                                popUpTo("splash") { inclusive = true }
+                            }
+                        }
+
+                        // Fresh install / no PIN set → onboarding flow
+                        !state.hasPinSet -> {
+                            navController.navigate("welcome") {
+                                popUpTo("splash") { inclusive = true }
+                            }
+                        }
+
+                        // Returning user with PIN → lock screen
+                        else -> {
+                            navController.navigate("lock") {
+                                popUpTo("splash") { inclusive = true }
+                            }
+                        }
                     }
                 },
             )
@@ -60,15 +104,8 @@ fun NeuroGenNavGraph(
                 viewModel = authViewModel,
                 userName = configuredName,
                 onUnlocked = {
-                    val hasPin = authViewModel.authUiState.value.hasPinSet
-                    if (!hasPin) {
-                        navController.navigate("welcome") {
-                            popUpTo("lock") { inclusive = true }
-                        }
-                    } else {
-                        navController.navigate("home") {
-                            popUpTo("lock") { inclusive = true }
-                        }
+                    navController.navigate("home") {
+                        popUpTo("lock") { inclusive = true }
                     }
                 },
             )
@@ -125,13 +162,14 @@ fun NeuroGenNavGraph(
                 journalViewModel = journalViewModel,
                 wearableViewModel = wearableViewModel,
                 userName = configuredName,
-                moodScore = 5, // will be wired from MoodViewModel in a future iteration
+                moodScore = 5,
                 userConditions = userConditions,
                 onStartChat = { navController.navigate("active_chat") },
                 onSessionSelected = { navController.navigate("active_chat") },
                 onAddMoodClick = { navController.navigate("mood_entry") },
                 onAddJournalEntry = { navController.navigate("journal_entry/new") },
                 onSelectJournalEntry = { entryId -> navController.navigate("journal_entry/$entryId") },
+                onNavigateToModelManagement = { navController.navigate("model_management") },
             )
         }
 
@@ -184,6 +222,13 @@ fun NeuroGenNavGraph(
                         popUpTo("home") { inclusive = true }
                     }
                 },
+            )
+        }
+
+        composable("model_management") {
+            ModelManagementScreen(
+                viewModel = modelSetupViewModel,
+                onBack = { navController.popBackStack() },
             )
         }
     }

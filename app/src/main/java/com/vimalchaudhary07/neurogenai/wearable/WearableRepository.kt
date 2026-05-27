@@ -20,7 +20,10 @@ import kotlinx.coroutines.flow.flow
 class WearableRepository @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private val client: HealthConnectClient? by lazy {
+    // LazyThreadSafetyMode.NONE: WearableViewModel calls this from a single coroutine only.
+    // The default SYNCHRONIZED mode was causing spurious monitor contention logged as
+    // "Long monitor contention with owner arch_disk_io_0" — unnecessary overhead.
+    private val client: HealthConnectClient? by lazy(LazyThreadSafetyMode.NONE) {
         try {
             if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
                 HealthConnectClient.getOrCreate(context)
@@ -31,6 +34,7 @@ class WearableRepository @Inject constructor(
             null
         }
     }
+
 
     fun isAvailable(): Boolean =
         try {

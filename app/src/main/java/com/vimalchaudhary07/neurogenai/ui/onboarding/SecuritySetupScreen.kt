@@ -38,7 +38,7 @@ fun SecuritySetupScreen(
     var isConfirmStep by remember { mutableStateOf(false) }
     var pinFirstEntry by remember { mutableStateOf("") }
     var pinConfirmEntry by remember { mutableStateOf("") }
-    var useBiometric by remember { mutableStateOf(true) }
+    var useBiometric by remember { mutableStateOf(false) } // opt-in, not opt-out
     var showWarning by remember { mutableStateOf(false) }
     var pinError by remember { mutableStateOf(false) }
 

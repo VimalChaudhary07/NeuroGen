@@ -33,7 +33,6 @@ import com.vimalchaudhary07.neurogenai.ui.chat.SessionHomeScreen
 import com.vimalchaudhary07.neurogenai.ui.exercises.ExerciseLibraryScreen
 import com.vimalchaudhary07.neurogenai.ui.insights.MoodDashboardScreen
 import com.vimalchaudhary07.neurogenai.ui.profile.ProfileScreen
-import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenSurface
 
 @Composable
 fun MainScaffold(
@@ -50,6 +49,7 @@ fun MainScaffold(
     onAddMoodClick: () -> Unit,
     onAddJournalEntry: () -> Unit,
     onSelectJournalEntry: (String) -> Unit,
+    onNavigateToModelManagement: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -63,7 +63,13 @@ fun MainScaffold(
 
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = NeuroGenSurface) {
+            // surfaceContainer gives Material3 a slightly elevated tonal tint on light theme,
+            // making the nav bar visually distinct from the page background.
+            // The old NeuroGenSurface (0xFFF3EFF8) was near-white and blended in.
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = 4.dp,
+            ) {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
 
@@ -89,8 +95,11 @@ fun MainScaffold(
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            // Full opacity — onSurfaceVariant already has appropriate contrast.
+                            // Previously 0.7f alpha made unselected icons/labels nearly invisible.
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     )
                 }
@@ -133,6 +142,7 @@ fun MainScaffold(
                 ProfileScreen(
                     authViewModel = authViewModel,
                     wearableViewModel = wearableViewModel,
+                    onNavigateToModelManagement = onNavigateToModelManagement,
                 )
             }
         }

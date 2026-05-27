@@ -5,9 +5,17 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface IModelSetupViewModel {
     val uiState: StateFlow<ModelSetupUiState>
+
     fun loadDeviceProfile()
     fun selectModel(modelId: String)
-    fun startDownload()
-    fun cancelDownload()
+
+    // ── Download lifecycle ─────────────────────────────────────────────────────
+    fun startDownload(modelId: String? = null)
+    fun cancelDownload(modelId: String? = null)
+
+    // ── Model management ───────────────────────────────────────────────────────
+    fun setActiveModel(modelId: String)
     fun deleteModel(modelId: String)
+    fun deleteAllModels()
+    fun refreshDownloadedModels()
 }

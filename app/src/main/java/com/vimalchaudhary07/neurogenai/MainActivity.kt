@@ -6,8 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.vimalchaudhary07.neurogenai.navigation.NeuroGenNavGraph
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
@@ -33,17 +31,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             NeuroGenTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    NeuroGenNavGraph(
-                        authViewModel = authViewModel,
-                        modelSetupViewModel = modelSetupViewModel,
-                        chatViewModel = chatViewModel,
-                        moodViewModel = moodViewModel,
-                        journalViewModel = journalViewModel,
-                        wearableViewModel = wearableViewModel,
-                        modifier = Modifier.padding(innerPadding),
-                    )
-                }
+                // No wrapping Scaffold here — each screen manages its own insets independently
+                // via safeDrawingPadding() / navigationBarsPadding().
+                // A global Scaffold here caused double-padding on MainScaffold (which has its
+                // own Scaffold), forcing the layout engine to measure the entire NavGraph
+                // twice and skipping 32+ frames on startup.
+                NeuroGenNavGraph(
+                    authViewModel = authViewModel,
+                    modelSetupViewModel = modelSetupViewModel,
+                    chatViewModel = chatViewModel,
+                    moodViewModel = moodViewModel,
+                    journalViewModel = journalViewModel,
+                    wearableViewModel = wearableViewModel,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }

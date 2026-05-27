@@ -29,7 +29,9 @@ class MediaPipeLlmEngine @Inject constructor(
     val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
 
     suspend fun initialize(modelId: String) = withContext(Dispatchers.IO) {
-        val modelPath = File(context.filesDir, "models/$modelId.bin").absolutePath
+        val model = MODEL_CATALOGUE.firstOrNull { it.id == modelId }
+        val extension = model?.fileExtension ?: "gguf"
+        val modelPath = File(context.filesDir, "models/$modelId.$extension").absolutePath
         val options = LlmInference.LlmInferenceOptions.builder()
             .setModelPath(modelPath)
             .setMaxTokens(MAX_TOKENS)

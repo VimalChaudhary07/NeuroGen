@@ -37,9 +37,13 @@ object DatabaseModule {
         )
             .openHelperFactory(SupportOpenHelperFactory(keyManager.getOrCreateDatabaseKey()))
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-            .fallbackToDestructiveMigration(false)
+            // true = wipe and recreate on unrecoverable schema mismatch.
+            // Previously false caused an IllegalStateException on schema version conflicts
+            // (e.g. dev builds vs. install) which propagated as Process.killProcess().
+            .fallbackToDestructiveMigration(true)
             .build()
     }
+
 
     @Provides
     fun provideUserProfileDao(database: NeuroGenDatabase): UserProfileDao = database.userProfileDao()

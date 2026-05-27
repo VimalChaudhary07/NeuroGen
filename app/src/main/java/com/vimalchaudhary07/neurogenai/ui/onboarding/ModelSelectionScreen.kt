@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -15,7 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -23,31 +24,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
-import com.vimalchaudhary07.neurogenai.llm.LlmModel
 import com.vimalchaudhary07.neurogenai.model.*
-import com.vimalchaudhary07.neurogenai.ui.theme.GoldBadge
-import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
+
+private val GoldBadge = Color(0xFFD4AF37)
+private val NeutralGray = Color(0xFF8B8B9E)
 
 @Composable
 fun ModelSelectionScreen(
     viewModel: IModelSetupViewModel,
-    onSetupComplete: () -> Unit
+    onSetupComplete: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    
-    LaunchedEffect(Unit) {
-        viewModel.loadDeviceProfile()
-    }
-    
-    // Sort models: recommended first, then by quality rating descending
+
     val sortedModels = remember(uiState.modelSelections) {
         uiState.modelSelections.sortedWith(
             compareByDescending<ModelSelectionUi> { it.isRecommended }
-                .thenByDescending { it.model.qualityRating }
+                .thenByDescending { it.model.qualityRating },
         )
     }
 
-    // Recommended is expanded by default, others collapsed
     val recommendedModelId = remember(uiState.modelSelections) {
         uiState.modelSelections.firstOrNull { it.isRecommended }?.model?.id
     }
@@ -62,59 +57,52 @@ fun ModelSelectionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 24.dp)
-                .safeDrawingPadding()
+                .safeDrawingPadding(),
         ) {
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Headers
             Text(
                 text = "Choose Your AI Brain",
                 fontSize = 24.sp,
-                fontFamily = MaterialTheme.typography.headlineMedium.fontFamily,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
-            
+
             Spacer(modifier = Modifier.height(4.dp))
-            
+
             Text(
                 text = "NeuroGen detected your device",
                 fontSize = 14.sp,
-                fontFamily = MaterialTheme.typography.bodyMedium.fontFamily,
-                color = NeutralGray
+                color = NeutralGray,
             )
 
             // Device profile card
             uiState.deviceProfile?.let { device ->
-                val ramDisplay = "${device.totalRamMb / 1024} GB RAM"
-                val storageDisplay = "%.1f GB free".format(device.freeStorageMb / 1024f)
-                val chipLine = device.hardwareName.takeIf { it.isNotBlank() && it != "Unknown" }
-
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 12.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
                     ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeveloperMode,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(28.dp),
                         )
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
@@ -122,41 +110,30 @@ fun ModelSelectionScreen(
                                 text = "📱 ${device.tierLabel} Device",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = buildString {
-                                    append(ramDisplay)
-                                    append(" · ")
-                                    append(storageDisplay)
-                                    if (chipLine != null) {
-                                        append(" · ")
-                                        append(chipLine)
-                                    }
-                                },
+                                text = "${device.totalRamMb / 1024} GB RAM · %.1f GB free".format(device.freeStorageMb / 1024f),
                                 fontSize = 13.sp,
-                                color = NeutralGray
+                                color = NeutralGray,
                             )
                         }
                     }
                 }
             }
 
-            // Expandable catalogue list
+            // Model list
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                // recommended model card
                 val recommendedItem = sortedModels.firstOrNull { it.isRecommended }
                 if (recommendedItem != null) {
                     item {
                         Column {
-                            // Gold divider
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 HorizontalDivider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
                                 Text(
@@ -164,40 +141,37 @@ fun ModelSelectionScreen(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = GoldBadge,
-                                    modifier = Modifier.padding(horizontal = 8.dp)
                                 )
                                 HorizontalDivider(modifier = Modifier.weight(1f), color = GoldBadge.copy(alpha = 0.5f))
                             }
-                            
                             ModelCard(
                                 selection = recommendedItem,
                                 isExpanded = expandedModelId == recommendedItem.model.id,
                                 isSelected = uiState.selectedModelId == recommendedItem.model.id,
+                                isActive = uiState.activeModelId == recommendedItem.model.id,
                                 isDownloaded = uiState.downloadedModelIds.contains(recommendedItem.model.id),
-                                downloadState = if (uiState.selectedModelId == recommendedItem.model.id) uiState.downloadState else DownloadStateUi.Idle,
+                                downloadState = uiState.downloadStateFor(recommendedItem.model.id),
                                 onCardTapped = {
                                     expandedModelId = if (expandedModelId == recommendedItem.model.id) null else recommendedItem.model.id
                                     viewModel.selectModel(recommendedItem.model.id)
                                 },
                                 onDownloadTapped = {
                                     viewModel.selectModel(recommendedItem.model.id)
-                                    viewModel.startDownload()
+                                    viewModel.startDownload(recommendedItem.model.id)
                                 },
-                                onCancelTapped = {
-                                    viewModel.cancelDownload()
-                                }
+                                onCancelTapped = { viewModel.cancelDownload(recommendedItem.model.id) },
+                                onSetActiveTapped = { viewModel.setActiveModel(recommendedItem.model.id) },
                             )
                         }
                     }
                 }
 
-                // All models divider
                 val otherModels = sortedModels.filter { !it.isRecommended }
                 if (otherModels.isNotEmpty()) {
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                             Text(
@@ -205,7 +179,6 @@ fun ModelSelectionScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = NeutralGray,
-                                modifier = Modifier.padding(horizontal = 8.dp)
                             )
                             HorizontalDivider(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                         }
@@ -216,30 +189,26 @@ fun ModelSelectionScreen(
                             selection = selection,
                             isExpanded = expandedModelId == selection.model.id,
                             isSelected = uiState.selectedModelId == selection.model.id,
+                            isActive = uiState.activeModelId == selection.model.id,
                             isDownloaded = uiState.downloadedModelIds.contains(selection.model.id),
-                            downloadState = if (uiState.selectedModelId == selection.model.id) uiState.downloadState else DownloadStateUi.Idle,
+                            downloadState = uiState.downloadStateFor(selection.model.id),
                             onCardTapped = {
                                 expandedModelId = if (expandedModelId == selection.model.id) null else selection.model.id
                                 viewModel.selectModel(selection.model.id)
                             },
                             onDownloadTapped = {
                                 viewModel.selectModel(selection.model.id)
-                                viewModel.startDownload()
+                                viewModel.startDownload(selection.model.id)
                             },
-                            onCancelTapped = {
-                                viewModel.cancelDownload()
-                            }
+                            onCancelTapped = { viewModel.cancelDownload(selection.model.id) },
+                            onSetActiveTapped = { viewModel.setActiveModel(selection.model.id) },
                         )
                     }
                 }
             }
 
-            // Start NeuroGen Button shown when download completes
-            val isCurrentModelReady = remember(uiState.downloadedModelIds, uiState.selectedModelId) {
-                uiState.selectedModelId != null && uiState.downloadedModelIds.contains(uiState.selectedModelId)
-            }
-
-            if (isCurrentModelReady || uiState.downloadState is DownloadStateUi.Complete) {
+            // "Start NeuroGen" button once any model is ready
+            if (uiState.downloadedModelIds.isNotEmpty()) {
                 Button(
                     onClick = onSetupComplete,
                     modifier = Modifier
@@ -247,12 +216,12 @@ fun ModelSelectionScreen(
                         .padding(bottom = 16.dp)
                         .height(56.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 ) {
                     Text(
                         text = "Start NeuroGen →",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color.White
+                        color = Color.White,
                     )
                 }
             }
@@ -260,22 +229,27 @@ fun ModelSelectionScreen(
     }
 }
 
+// ── Model Card ────────────────────────────────────────────────────────────────
+
 @Composable
 fun ModelCard(
     selection: ModelSelectionUi,
     isExpanded: Boolean,
     isSelected: Boolean,
+    isActive: Boolean,
     isDownloaded: Boolean,
-    downloadState: DownloadStateUi,
+    downloadState: ModelDownloadState,
     onCardTapped: () -> Unit,
     onDownloadTapped: () -> Unit,
-    onCancelTapped: () -> Unit
+    onCancelTapped: () -> Unit,
+    onSetActiveTapped: () -> Unit,
 ) {
     val model = selection.model
     val borderStroke = when {
+        isActive       -> BorderStroke(2.dp, MaterialTheme.colorScheme.secondary)
         selection.isRecommended -> BorderStroke(2.dp, GoldBadge)
-        isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+        isSelected     -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        else           -> BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
     }
 
     Card(
@@ -285,346 +259,234 @@ fun ModelCard(
         shape = RoundedCornerShape(20.dp),
         border = borderStroke,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface
-        )
+            containerColor = when {
+                isActive   -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.18f)
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
+                else       -> MaterialTheme.colorScheme.surface
+            },
+        ),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            // Card Title/Header Line
+        Column(modifier = Modifier.padding(16.dp)) {
+
+            // ── Header ──────────────────────────────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = model.displayName,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = model.developer,
-                        fontSize = 12.sp,
-                        color = NeutralGray
-                    )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(text = model.displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if (isActive) {
+                            Badge(containerColor = MaterialTheme.colorScheme.secondary) {
+                                Text("ACTIVE", fontSize = 9.sp, color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+                            }
+                        }
+                        if (isDownloaded && !isActive) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    Text(text = model.developer, fontSize = 12.sp, color = NeutralGray)
                 }
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Rating Stars
                     Row(modifier = Modifier.padding(end = 8.dp)) {
                         repeat(5) { index ->
                             Icon(
                                 imageVector = if (index < model.qualityRating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = null,
                                 tint = GoldBadge,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
                     Icon(
                         imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                         contentDescription = null,
-                        tint = NeutralGray
+                        tint = NeutralGray,
                     )
                 }
             }
 
-            // Compact download chip — always visible even when card is collapsed
+            // ── Compact download row (always visible even when collapsed) ──
             if (!isDownloaded) {
+                Spacer(modifier = Modifier.height(8.dp))
                 when (downloadState) {
-                    is DownloadStateUi.Idle -> {
-                        Spacer(modifier = Modifier.height(8.dp))
+                    is ModelDownloadState.Idle, is ModelDownloadState.Cancelled -> {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "%.1f GB · %s RAM".format(
-                                    model.diskSizeMb / 1024f,
-                                    "%.1f".format(model.ramRequiredMb / 1024f)
-                                ),
+                                text = "%.1f GB · %.1f GB RAM".format(model.diskSizeMb / 1024f, model.ramRequiredMb / 1024f),
                                 fontSize = 12.sp,
-                                color = NeutralGray
-                            )
-                            FilledTonalButton(
-                                onClick = onDownloadTapped,
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "%.1f GB".format(model.diskSizeMb / 1024f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-                    is DownloadStateUi.Downloading -> {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { downloadState.percent / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                        )
-                        Text(
-                            text = "${downloadState.percent}% · ${downloadState.downloadedMb.toInt()} / ${downloadState.totalMb.toInt()} MB",
-                            fontSize = 11.sp,
-                            color = NeutralGray,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    is DownloadStateUi.Failed -> {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Download failed — tap to retry",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.error
+                                color = NeutralGray,
                             )
                             FilledTonalButton(
                                 onClick = onDownloadTapped,
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer
-                                )
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.error
-                                )
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Retry",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.error
-                                )
+                                Text("Download", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    is DownloadStateUi.Verifying -> {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    is ModelDownloadState.Downloading -> DownloadProgressRow(state = downloadState, onCancel = onCancelTapped)
+                    is ModelDownloadState.Verifying -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = "Verifying…", fontSize = 12.sp, color = NeutralGray)
+                            Text("Verifying…", fontSize = 12.sp, color = NeutralGray)
                         }
                     }
-                    is DownloadStateUi.Complete -> { /* handled by isDownloaded flag */ }
+                    is ModelDownloadState.Failed -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Failed — tap to retry",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FilledTonalButton(
+                                onClick = onDownloadTapped,
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                            ) {
+                                Text("Retry", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    is ModelDownloadState.Completed -> {} // handled by isDownloaded
                 }
             }
 
-            // Expanded Details Block
+            // ── Expanded detail section ───────────────────────────────────
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                exit = shrinkVertically() + fadeOut(),
             ) {
                 Column(modifier = Modifier.padding(top = 12.dp)) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Model stats specs
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        SpecStat(label = "Params", value = model.parameterCount)
-                        SpecStat(label = "Disk Size", value = "%.1f GB".format(model.diskSizeMb / 1024f))
-                        SpecStat(label = "RAM Needed", value = "%.1f GB".format(model.ramRequiredMb / 1024f))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        SpecStat("Params", model.parameterCount)
+                        SpecStat("Disk", "%.1f GB".format(model.diskSizeMb / 1024f))
+                        SpecStat("RAM", "%.1f GB".format(model.ramRequiredMb / 1024f))
                     }
-
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        SpecStat("Speed", model.tokensPerSecond)
+                        SpecStat("Depth", model.personalityScore, highlightColor = MaterialTheme.colorScheme.secondary)
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        SpecStat(label = "Speed", value = model.tokensPerSecond)
-                        SpecStat(
-                            label = "Depth",
-                            value = model.personalityScore,
-                            highlightColor = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Recommendation reason
                     Text(
                         text = model.recommendationReason,
                         fontSize = 13.sp,
                         fontStyle = FontStyle.Italic,
                         color = NeutralGray,
-                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    // Warning card if RAM low or storage low
+                    // Low-resource warning
                     selection.warningMessage?.let { warning ->
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF6E5)),
                             border = BorderStroke(1.dp, Color(0xFFFFD580)),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = Color(0xFFE68A00),
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Warning, null, tint = Color(0xFFE68A00), modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = warning,
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF805500),
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Text(warning, fontSize = 12.sp, color = Color(0xFF805500), fontWeight = FontWeight.Medium)
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Action buttons or progress bars
-                    if (isDownloaded) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Ready!",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
+                    // Expanded action block
+                    when {
+                        isDownloaded -> {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (!isActive) {
+                                    Button(
+                                        onClick = onSetActiveTapped,
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                                    ) {
+                                        Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Set Active")
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = {},
+                                        enabled = false,
+                                        modifier = Modifier.weight(1f).height(44.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.CheckCircle, null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Currently Active")
+                                    }
+                                }
                             }
                         }
-                    } else {
-                        when (downloadState) {
-                            is DownloadStateUi.Idle, is DownloadStateUi.Failed -> {
-                                // Show prominent error card when download failed
-                                if (downloadState is DownloadStateUi.Failed) {
-                                    Card(
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalAlignment = Alignment.Top
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Warning,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "Download failed: ${downloadState.reason}",
-                                                fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.error,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                }
-                                Button(
-                                    onClick = onDownloadTapped,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                        downloadState is ModelDownloadState.Downloading -> {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                DownloadProgressRow(state = downloadState, compact = false, onCancel = onCancelTapped)
+                            }
+                        }
+                        downloadState is ModelDownloadState.Failed -> {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                            ) {
+                                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                                    Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(text = "Download %.1f GB".format(model.diskSizeMb / 1024f))
-                                }
-                            }
-                            is DownloadStateUi.Downloading -> {
-                                Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = "Downloading... ${downloadState.downloadedMb.toInt()} MB / ${downloadState.totalMb.toInt()} MB (${downloadState.percent}%)",
+                                        text = downloadState.reason,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Medium,
                                     )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { downloadState.percent / 100f },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    OutlinedButton(
-                                        onClick = onCancelTapped,
-                                        modifier = Modifier.fillMaxWidth().height(40.dp),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Text(text = "Cancel")
-                                    }
                                 }
                             }
-                            is DownloadStateUi.Verifying -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(text = "Verifying download...", fontSize = 13.sp)
-                                }
+                            Button(
+                                onClick = onDownloadTapped,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Retry Download")
                             }
-                            is DownloadStateUi.Complete -> {
-                                Text(
-                                    text = "Verified successfully!",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    fontWeight = FontWeight.Bold
-                                )
+                        }
+                        else -> {
+                            Button(
+                                onClick = onDownloadTapped,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            ) {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Download %.1f GB".format(model.diskSizeMb / 1024f))
                             }
                         }
                     }
@@ -634,6 +496,70 @@ fun ModelCard(
     }
 }
 
+// ── Download progress row ─────────────────────────────────────────────────────
+
+@Composable
+fun DownloadProgressRow(
+    state: ModelDownloadState.Downloading,
+    compact: Boolean = true,
+    onCancel: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${state.percent}% — ${state.downloadedMb.toInt()} / ${state.totalMb.toInt()} MB",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                if (state.speedMbps > 0f) {
+                    Text(
+                        text = "${"%.1f".format(state.speedMbps)} MB/s · ${formatEta(state.etaSeconds)} remaining",
+                        fontSize = 11.sp,
+                        color = NeutralGray,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(
+                onClick = onCancel,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Cancel download",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { state.percent / 100f },
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+        )
+    }
+}
+
+private fun formatEta(seconds: Int): String = when {
+    seconds <= 0      -> "…"
+    seconds < 60      -> "${seconds}s"
+    seconds < 3600    -> "${seconds / 60}m ${seconds % 60}s"
+    else              -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
+}
+
+// ── Spec stat cell ────────────────────────────────────────────────────────────
+
 @Composable
 fun SpecStat(label: String, value: String, highlightColor: Color? = null) {
     Column {
@@ -642,7 +568,7 @@ fun SpecStat(label: String, value: String, highlightColor: Color? = null) {
             text = value,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = highlightColor ?: MaterialTheme.colorScheme.onBackground
+            color = highlightColor ?: MaterialTheme.colorScheme.onBackground,
         )
     }
 }

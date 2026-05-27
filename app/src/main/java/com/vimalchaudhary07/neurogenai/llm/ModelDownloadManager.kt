@@ -1,133 +1,325 @@
 package com.vimalchaudhary07.neurogenai.llm
 
 import android.content.Context
-import com.vimalchaudhary07.neurogenai.model.DownloadStateUi
+import android.os.StatFs
+import android.util.Log
+import com.vimalchaudhary07.neurogenai.model.ModelDownloadState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URLEncoder
-import java.net.URL
-import java.nio.charset.StandardCharsets
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
+private const val TAG = "ModelDownloadManager"
+
+/**
+ * Production-grade model download manager.
+ *
+ * KEY FIXES vs the previous implementation:
+ * 1. Uses OkHttp — its [okhttp3.Call.cancel] stops the in-flight HTTP request immediately.
+ *    The old HttpURLConnection.read() blocks even after the coroutine is cancelled.
+ * 2. Per-model [ModelDownloadState] map — each model has independent state.
+ * 3. Cancel removes the partial file to avoid corrupted models.
+ * 4. Checks [kotlinx.coroutines.isActive] in the read loop — exits immediately on cancel.
+ * 5. Meaningful error messages for 401, 403, 404, storage-full, HTML response.
+ * 6. Speed + ETA calculation for the UI.
+ */
 @Singleton
 class ModelDownloadManager @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    private val _downloadState = MutableStateFlow<DownloadStateUi>(DownloadStateUi.Idle)
-    val downloadState: StateFlow<DownloadStateUi> = _downloadState.asStateFlow()
+    // ── State ─────────────────────────────────────────────────────────────────
 
-    suspend fun downloadModel(model: LlmModel) = withContext(Dispatchers.IO) {
-        val destFile = modelFile(model.id)
+    private val _downloadStates = MutableStateFlow<Map<String, ModelDownloadState>>(emptyMap())
+    val downloadStates: StateFlow<Map<String, ModelDownloadState>> = _downloadStates.asStateFlow()
+
+    // Active OkHttp Calls — keyed by modelId so we can cancel individual ones
+    private val activeCalls = mutableMapOf<String, okhttp3.Call>()
+
+    // ── OkHttp client ─────────────────────────────────────────────────────────
+
+    private val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .addInterceptor { chain ->
+            // HuggingFace /resolve/ URLs may redirect to CDN — follow them
+            val original = chain.request()
+            val response = chain.proceed(original)
+            Log.d(TAG, "MODEL_DEBUG: HTTP ${response.code} for ${original.url}")
+            response
+        }
+        .build()
+
+    // ── Download ──────────────────────────────────────────────────────────────
+
+    /**
+     * Downloads [model] and emits progress to [downloadStates].
+     *
+     * Must be called from a coroutine that can be cancelled.
+     * Cancel the coroutine (or call [cancelDownload]) to stop the download immediately.
+     *
+     * @throws CancellationException when the coroutine is cancelled (re-thrown after cleanup)
+     */
+    suspend fun downloadModel(model: LlmModel): Unit = withContext(Dispatchers.IO) {
+        val modelId = model.id
+        val destFile = modelFile(model)
         destFile.parentFile?.mkdirs()
 
+        Log.d(TAG, "MODEL_DEBUG: downloadStarted | modelId=$modelId | url=${model.downloadUrl} | destPath=${destFile.absolutePath}")
+
+        // Pre-flight: check available storage
+        val requiredBytes = model.diskSizeMb * BYTES_PER_MB
+        val freeBytes = freeStorageBytes()
+        if (freeBytes < requiredBytes + MIN_BUFFER_BYTES) {
+            val msg = "Not enough storage. Need %.1f GB, have %.1f GB free.".format(
+                requiredBytes / GB_FLOAT,
+                freeBytes / GB_FLOAT,
+            )
+            Log.w(TAG, "MODEL_DEBUG: storageFull | $msg")
+            setDownloadState(modelId, ModelDownloadState.Failed(msg))
+            return@withContext
+        }
+
+        setDownloadState(modelId, ModelDownloadState.Downloading(0, 0f, model.diskSizeMb.toFloat()))
+
+        val request = Request.Builder()
+            .url(model.downloadUrl)
+            .header("User-Agent", "NeuroGenAI/1.0 Android")
+            .build()
+
+        val call = okHttpClient.newCall(request)
+        synchronized(activeCalls) { activeCalls[modelId] = call }
+
         try {
-            val connection = URL(resolveDownloadUrl(model)).openConnection() as HttpURLConnection
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = true
-            val responseCode = connection.responseCode
-            if (responseCode !in HTTP_SUCCESS_RANGE) {
-                throw IOException("Model download failed with HTTP $responseCode")
+            val response = call.execute()
+            val httpCode = response.code
+
+            Log.d(TAG, "MODEL_DEBUG: httpErrorCode=$httpCode | modelId=$modelId")
+
+            if (!response.isSuccessful) {
+                val errorMsg = when (httpCode) {
+                    401 -> "Access denied (HTTP 401). This model requires a HuggingFace account. " +
+                        "Try a different model."
+                    403 -> "Forbidden (HTTP 403). You may need to accept the model's licence on " +
+                        "huggingface.co before downloading."
+                    404 -> "Model file not found (HTTP 404). The download URL may have changed."
+                    429 -> "Too many requests (HTTP 429). Please wait a minute and try again."
+                    503 -> "HuggingFace servers are temporarily unavailable. Try again later."
+                    else -> "Download failed (HTTP $httpCode). Please check your internet connection."
+                }
+                setDownloadState(modelId, ModelDownloadState.Failed(errorMsg, httpCode))
+                return@withContext
             }
-            val contentType = connection.contentType.orEmpty().lowercase()
+
+            // Detect HTML redirect-to-login page
+            val contentType = response.header("Content-Type", "").orEmpty().lowercase()
             if (contentType.contains("text/html")) {
-                throw IOException("Model download URL points to a web page, not a model file.")
+                val msg = "Download URL returned a web page instead of a model file. " +
+                    "This model may require authentication."
+                Log.w(TAG, "MODEL_DEBUG: htmlResponse | $msg")
+                setDownloadState(modelId, ModelDownloadState.Failed(msg, 200))
+                return@withContext
             }
 
-            val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: model.diskSizeMb * BYTES_PER_MB
-            var downloadedBytes = 0L
+            val body = response.body ?: run {
+                setDownloadState(modelId, ModelDownloadState.Failed("Server returned an empty response."))
+                return@withContext
+            }
 
-            connection.inputStream.use { input ->
-                destFile.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER_SIZE)
-                    while (true) {
-                        val bytesRead = input.read(buffer)
-                        if (bytesRead == -1) break
-                        output.write(buffer, 0, bytesRead)
-                        downloadedBytes += bytesRead
-                        _downloadState.value = DownloadStateUi.Downloading(
-                            percent = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100),
-                            downloadedMb = downloadedBytes / BYTES_PER_MB.toFloat(),
-                            totalMb = totalBytes / BYTES_PER_MB.toFloat(),
-                        )
+            val totalBytes = body.contentLength().takeIf { it > 0L }
+                ?: (model.diskSizeMb * BYTES_PER_MB)
+
+            var downloadedBytes = 0L
+            val startTimeMs = System.currentTimeMillis()
+            var lastProgressUpdateMs = startTimeMs
+
+            // Write to a temp file first — avoids leaving a corrupt model file on cancel
+            val tempFile = File(destFile.path + ".part")
+            try {
+                body.byteStream().use { inputStream ->
+                    tempFile.outputStream().use { outputStream ->
+                        val buffer = ByteArray(BUFFER_SIZE)
+                        while (true) {
+                            // Check coroutine cancellation on every chunk — this is the correct pattern
+                            currentCoroutineContext().ensureActive()
+
+                            val bytesRead = inputStream.read(buffer)
+                            if (bytesRead == -1) break
+                            outputStream.write(buffer, 0, bytesRead)
+                            downloadedBytes += bytesRead
+
+                            val nowMs = System.currentTimeMillis()
+                            if (nowMs - lastProgressUpdateMs >= PROGRESS_UPDATE_INTERVAL_MS) {
+                                lastProgressUpdateMs = nowMs
+                                val elapsedSec = max(1L, (nowMs - startTimeMs) / 1000L)
+                                val speedMbps = (downloadedBytes / BYTES_PER_MB.toFloat()) / elapsedSec
+                                val remainingBytes = totalBytes - downloadedBytes
+                                val etaSec = if (speedMbps > 0f) (remainingBytes / BYTES_PER_MB / speedMbps).toInt() else 0
+                                val pct = ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 99)
+
+                                Log.d(TAG, "MODEL_DEBUG: downloadProgress | $modelId | $pct% | ${downloadedBytes / BYTES_PER_MB}MB/${totalBytes / BYTES_PER_MB}MB | ${speedMbps}MB/s")
+
+                                setDownloadState(
+                                    modelId,
+                                    ModelDownloadState.Downloading(
+                                        percent = pct,
+                                        downloadedMb = downloadedBytes / BYTES_PER_MB.toFloat(),
+                                        totalMb = totalBytes / BYTES_PER_MB.toFloat(),
+                                        speedMbps = speedMbps,
+                                        etaSeconds = etaSec,
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            _downloadState.value = DownloadStateUi.Verifying
-            if (!destFile.exists() || destFile.length() == 0L) {
-                throw IOException("Downloaded model file is empty.")
+                // Verify the temp file
+                setDownloadState(modelId, ModelDownloadState.Verifying)
+                if (!tempFile.exists() || tempFile.length() < MIN_VALID_FILE_BYTES) {
+                    tempFile.delete()
+                    setDownloadState(modelId, ModelDownloadState.Failed("Downloaded file is empty or too small — likely a corrupt download."))
+                    return@withContext
+                }
+
+                // Atomically move temp → dest
+                if (destFile.exists()) destFile.delete()
+                val moved = tempFile.renameTo(destFile)
+                if (!moved) {
+                    tempFile.copyTo(destFile, overwrite = true)
+                    tempFile.delete()
+                }
+
+                Log.d(TAG, "MODEL_DEBUG: downloadCompleted | modelId=$modelId | storagePath=${destFile.absolutePath} | size=${destFile.length() / BYTES_PER_MB}MB")
+                setDownloadState(modelId, ModelDownloadState.Completed)
+            } catch (e: CancellationException) {
+                // Always runs, even after CancellationException
+                withContext(NonCancellable) {
+                    Log.d(TAG, "MODEL_DEBUG: downloadCancelled | modelId=$modelId | cleaning up partial file")
+                    tempFile.delete()
+                    setDownloadState(modelId, ModelDownloadState.Cancelled)
+                }
+                throw e
             }
-            _downloadState.value = DownloadStateUi.Complete
-        } catch (exception: Exception) {
-            destFile.delete()
-            _downloadState.value = DownloadStateUi.Failed(exception.message ?: "Unknown model download error")
+        } catch (e: CancellationException) {
+            // Cancel the OkHttp call so the in-flight TCP connection closes immediately
+            synchronized(activeCalls) { activeCalls.remove(modelId) }?.cancel()
+            throw e
+        } catch (e: IOException) {
+            val msg = when {
+                e.message?.contains("ENOSPC") == true -> "Storage full — free up space and try again."
+                e.message?.contains("timeout") == true -> "Download timed out. Check your internet connection."
+                e.message?.contains("Unable to resolve") == true -> "No internet connection."
+                else -> "Network error: ${e.message ?: "unknown"}"
+            }
+            Log.e(TAG, "MODEL_DEBUG: downloadFailed | modelId=$modelId | error=$msg")
+            setDownloadState(modelId, ModelDownloadState.Failed(msg))
+        } finally {
+            synchronized(activeCalls) { activeCalls.remove(modelId) }
         }
     }
 
-    fun isModelDownloaded(modelId: String): Boolean = modelFile(modelId).exists()
+    // ── Cancel ────────────────────────────────────────────────────────────────
 
+    /**
+     * Immediately cancels an active download for [modelId].
+     * - Cancels the OkHttp call (stops TCP connection immediately)
+     * - Partial .part file is deleted by the download loop's NonCancellable block
+     * - Sets state to [ModelDownloadState.Cancelled]
+     */
+    fun cancelDownload(modelId: String) {
+        Log.d(TAG, "MODEL_DEBUG: downloadCancelled (external) | modelId=$modelId")
+        synchronized(activeCalls) { activeCalls.remove(modelId) }?.cancel()
+        setDownloadState(modelId, ModelDownloadState.Cancelled)
+        // Also clean up partial file synchronously
+        val partFile = File(context.filesDir, "models/${modelId}.part")
+        if (partFile.exists()) partFile.delete()
+    }
+
+    // ── Query ─────────────────────────────────────────────────────────────────
+
+    fun isModelDownloaded(model: LlmModel): Boolean = modelFile(model).exists()
+
+    fun isModelDownloaded(modelId: String): Boolean {
+        val model = MODEL_CATALOGUE.firstOrNull { m -> m.id == modelId }
+            ?: return File(context.filesDir, "models/$modelId.gguf").exists()
+        return modelFile(model).exists()
+    }
+
+    /** Returns the storage file for [model] using its correct extension. */
+    fun modelFile(model: LlmModel): File =
+        File(context.filesDir, "models/${model.id}.${model.fileExtension}")
+
+    /** Total MB used by all downloaded model files. */
+    fun totalStorageUsedMb(): Long {
+        val modelsDir = File(context.filesDir, "models")
+        if (!modelsDir.exists()) return 0L
+        return modelsDir.walkTopDown()
+            .filter { it.isFile && !it.name.endsWith(".part") }
+            .sumOf { it.length() } / BYTES_PER_MB
+    }
+
+    /** Deletes a downloaded model file. */
     fun deleteModel(modelId: String) {
-        modelFile(modelId).delete()
-    }
-
-    fun modelFile(modelId: String): File = File(context.filesDir, "models/$modelId.bin")
-
-    private fun resolveDownloadUrl(model: LlmModel): String {
-        if (model.downloadUrl.contains("/resolve/")) return model.downloadUrl
-        if (!model.downloadUrl.contains("huggingface.co")) return model.downloadUrl
-
-        val apiUrl = "https://huggingface.co/api/models/${model.huggingFaceId}"
-        val connection = URL(apiUrl).openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        connection.instanceFollowRedirects = true
-        if (connection.responseCode !in HTTP_SUCCESS_RANGE) {
-            throw IOException("Unable to resolve Hugging Face model files for ${model.displayName}.")
+        val model = MODEL_CATALOGUE.firstOrNull { m -> m.id == modelId }
+        if (model != null) {
+            modelFile(model).delete()
+            Log.d(TAG, "MODEL_DEBUG: model deleted | modelId=$modelId")
+        } else {
+            // Legacy fallback for old .bin files
+            File(context.filesDir, "models/$modelId.bin").delete()
         }
-
-        val body = connection.inputStream.bufferedReader().use { it.readText() }
-        val siblings = JSONObject(body).optJSONArray("siblings")
-            ?: throw IOException("No downloadable files found for ${model.displayName}.")
-        val fileNames = (0 until siblings.length())
-            .mapNotNull { index -> siblings.optJSONObject(index)?.optString("rfilename") }
-            .filter { fileName -> MODEL_FILE_EXTENSIONS.any { fileName.endsWith(it, ignoreCase = true) } }
-        val selectedFile = fileNames.maxByOrNull { fileName -> fileName.scoreFor(model) }
-            ?: throw IOException("No supported MediaPipe model artifact found for ${model.displayName}.")
-        val encodedPath = selectedFile.split("/")
-            .joinToString(separator = "/") { segment ->
-                URLEncoder.encode(segment, StandardCharsets.UTF_8.name()).replace("+", "%20")
-            }
-        return "https://huggingface.co/${model.huggingFaceId}/resolve/main/$encodedPath?download=true"
+        // Clear any stale download state
+        _downloadStates.update { it - modelId }
     }
 
-    private fun String.scoreFor(model: LlmModel): Int {
-        val lower = lowercase()
-        return listOf(
-            if (lower.endsWith(".task")) 100 else 0,
-            if (lower.endsWith(".bin")) 80 else 0,
-            if (lower.endsWith(".gguf")) 60 else 0,
-            if (lower.contains("q4") || lower.contains("int4")) 25 else 0,
-            if (lower.contains(model.id.lowercase())) 20 else 0,
-            if (lower.contains("gemma") && model.id.contains("gemma")) 10 else 0,
-        ).sum()
+    /** Deletes ALL downloaded model files. */
+    fun deleteAllModels() {
+        File(context.filesDir, "models").deleteRecursively()
+        _downloadStates.value = emptyMap()
+        Log.d(TAG, "MODEL_DEBUG: ALL models deleted")
     }
 
-    private companion object {
-        const val BUFFER_SIZE = 8 * 1024
-        const val BYTES_PER_MB = 1024L * 1024L
-        const val CONNECT_TIMEOUT_MS = 15_000
-        const val READ_TIMEOUT_MS = 30_000
-        val HTTP_SUCCESS_RANGE = 200..299
-        val MODEL_FILE_EXTENSIONS = listOf(".task", ".bin", ".gguf")
+    fun resetStateToIdle(modelId: String) {
+        setDownloadState(modelId, ModelDownloadState.Idle)
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────────────
+
+    private fun setDownloadState(modelId: String, state: ModelDownloadState) {
+        _downloadStates.update { current -> current + (modelId to state) }
+    }
+
+    private fun freeStorageBytes(): Long {
+        return try {
+            val stat = StatFs(context.filesDir.absolutePath)
+            stat.availableBlocksLong * stat.blockSizeLong
+        } catch (e: Exception) {
+            Long.MAX_VALUE
+        }
+    }
+
+    companion object {
+        private const val BUFFER_SIZE                 = 64 * 1024        // 64 KB
+        private const val BYTES_PER_MB                = 1024L * 1024L
+        private const val GB_FLOAT                    = 1024f * 1024f * 1024f
+        private const val MIN_BUFFER_BYTES            = 50L * 1024L * 1024L   // 50 MB safety buffer
+        private const val MIN_VALID_FILE_BYTES        = 1024L * 1024L          // 1 MB minimum valid model
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 500L                   // update UI every 500ms
     }
 }
