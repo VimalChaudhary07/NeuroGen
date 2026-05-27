@@ -1,7 +1,7 @@
 package com.vimalchaudhary07.neurogenai
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -18,7 +18,7 @@ import com.vimalchaudhary07.neurogenai.viewmodel.WearableViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
     private val modelSetupViewModel: ModelSetupViewModel by viewModels()
     private val chatViewModel: ChatViewModel by viewModels()
