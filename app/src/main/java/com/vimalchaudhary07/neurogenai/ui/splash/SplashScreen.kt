@@ -1,42 +1,36 @@
 package com.vimalchaudhary07.neurogenai.ui.splash
 
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vimalchaudhary07.neurogenai.R
+import com.vimalchaudhary07.neurogenai.startup.StartupState
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
 import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 import kotlinx.coroutines.delay
 
-/**
- * Splash screen that waits for [isAuthStateLoaded] before calling [onSplashComplete].
- *
- * This prevents a race condition where the NavGraph would route based on default
- * AuthUiState values (hasPinSet=false) before the ViewModel finished reading real
- * values from DataStore — causing fresh installs and returning users to both
- * land on the wrong destination, triggering the crash/restart loop.
- *
- * The 2 000 ms minimum delay is enough for the IO coroutine in AuthViewModel.init
- * to read DataStore (typically < 100 ms). If for any reason state is still not
- * loaded after the delay, [onSplashComplete] is called anyway — the NavGraph has
- * a safe fallback to "welcome".
- */
 @Composable
 fun SplashScreen(
-    isAuthStateLoaded: Boolean = true,   // default true for @Preview compatibility
+    startupState: StartupState = StartupState.Ready,
     onSplashComplete: () -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     var startFade by remember { mutableStateOf(false) }
     var minDelayPassed by remember { mutableStateOf(false) }
@@ -55,11 +49,23 @@ fun SplashScreen(
         minDelayPassed = true
     }
 
-    // Navigate once BOTH the minimum delay passed AND auth state is loaded.
-    // Using separate LaunchedEffect so it re-fires if isAuthStateLoaded flips to true
-    // slightly after the delay expires.
-    LaunchedEffect(minDelayPassed, isAuthStateLoaded) {
-        if (minDelayPassed && isAuthStateLoaded) {
+    // Monitor elapsed seconds to show retry warnings after 10s if not ready
+    var secondsElapsed by remember { mutableStateOf(0) }
+    LaunchedEffect(startupState) {
+        if (startupState is StartupState.Ready) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            secondsElapsed++
+        }
+    }
+
+    val showRetryUI = secondsElapsed >= 10 && startupState !is StartupState.Ready
+
+    // Navigate once BOTH the minimum delay passed AND startup completed successfully
+    val isReady = startupState is StartupState.Ready
+    LaunchedEffect(minDelayPassed, isReady) {
+        if (minDelayPassed && isReady) {
+            Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: splashDismissed")
             onSplashComplete()
         }
     }
@@ -73,7 +79,10 @@ fun SplashScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.alpha(alphaAnim),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
+                .alpha(alphaAnim),
         ) {
             Image(
                 painter = painterResource(id = R.drawable.neurogen_logo),
@@ -95,10 +104,69 @@ fun SplashScreen(
             Text(
                 text = "PersonalPsychologist",
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = MaterialTheme.typography.bodyMedium.fontFamily,
                 fontWeight = FontWeight.Medium,
                 color = NeutralGray,
             )
+
+            // Dynamic Step Diagnostics Overlay on timeout
+            if (showRetryUI) {
+                Spacer(modifier = Modifier.height(36.dp))
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "SECURE VAULT UNLOCKING",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 1.sp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Unlocking is taking longer than expected. Key decryption or migration might be processing.",
+                            fontSize = 12.sp,
+                            color = NeutralGray,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Current Step: ${startupState.javaClass.simpleName}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = {
+                                secondsElapsed = 0 // Reset timer
+                                onRetry()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "Force Retry Database Unlock",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.interfaces
 
+import android.content.Context
 import com.vimalchaudhary07.neurogenai.model.AuthUiState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -7,6 +8,9 @@ interface IAuthViewModel {
     val uiState: StateFlow<AuthUiState>
     val authUiState: StateFlow<AuthUiState>
         get() = uiState
+
+    val startupState: StateFlow<com.vimalchaudhary07.neurogenai.startup.StartupState>
+        get() = kotlinx.coroutines.flow.MutableStateFlow(com.vimalchaudhary07.neurogenai.startup.StartupState.Ready)
 
     // ── Lock / Unlock ─────────────────────────────────────────────────────────
     fun unlock()
@@ -39,4 +43,12 @@ interface IAuthViewModel {
 
     // ── Onboarding ────────────────────────────────────────────────────────────
     fun completeOnboarding() = Unit
+
+    // ── Recovery & Settings ───────────────────────────────────────────────────
+    fun backupDatabase() = Unit
+    fun restoreBackup() = Unit
+    fun exportUserData(context: Context) = Unit
+    fun resetDatabase() = Unit
+    fun retryDatabase() = Unit
+    fun triggerEmergencyRecovery() = Unit
 }

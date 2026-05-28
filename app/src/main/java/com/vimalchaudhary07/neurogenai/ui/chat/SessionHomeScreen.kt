@@ -229,10 +229,14 @@ fun SessionHomeScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     items(uiState.sessions, key = { it.id }) { session ->
-                        SessionItem(session = session) {
-                            viewModel.selectSession(session.id)
-                            onSessionSelected(session.id)
-                        }
+                        SwipeToDismissSessionRow(
+                            session = session,
+                            viewModel = viewModel,
+                            onSessionClick = {
+                                viewModel.selectSession(session.id)
+                                onSessionSelected(session.id)
+                            }
+                        )
                     }
                 }
             }
@@ -304,6 +308,49 @@ fun WearableStatusCard(heartRate: Int) {
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwipeToDismissSessionRow(
+    session: ChatSessionUi,
+    viewModel: IChatViewModel,
+    onSessionClick: () -> Unit,
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { dismissValue ->
+            if (dismissValue == SwipeToDismissBoxValue.EndToStart) {
+                viewModel.trashSession(session.id)
+                true
+            } else false
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            val color = CrisisRed.copy(alpha = 0.85f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(color)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = "Move to Trash",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        content = {
+            SessionItem(session = session, onClick = onSessionClick)
+        }
+    )
 }
 
 @Composable

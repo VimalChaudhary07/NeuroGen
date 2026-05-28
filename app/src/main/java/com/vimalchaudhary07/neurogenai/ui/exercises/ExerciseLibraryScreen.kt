@@ -32,6 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -56,11 +58,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.JavascriptInterface
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -68,6 +75,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.CircularProgressIndicator
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.util.Log
 import kotlinx.coroutines.launch
 
 private val Purple = Color(0xFF7B5EA7)
@@ -408,10 +420,113 @@ private fun ExerciseCard(exercise: Exercise) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BodyMapTab(hPad: Dp) {
+    val context = LocalContext.current
+    var selectedGender by remember { mutableStateOf("male") }
+    var selectedView by remember { mutableStateOf("parts") }
     var selectedRegion by remember { mutableStateOf<BodyRegion?>(null) }
+    
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
+
+    var rawHtml by remember(selectedGender, selectedView) { mutableStateOf<String?>(null) }
+    var isLoading by remember(selectedGender, selectedView) { mutableStateOf(true) }
+    var loadError by remember(selectedGender, selectedView) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(selectedGender, selectedView) {
+        isLoading = true
+        loadError = null
+        Log.d("BODYMAP_DEBUG", "BODYMAP_DEBUG: bodyMapDecodeStarted - loading ${selectedGender}_${selectedView}")
+        withContext(Dispatchers.IO) {
+            try {
+                val text = context.assets.open("body_map/${selectedGender}_${selectedView}.html")
+                    .bufferedReader().use { it.readText() }
+                rawHtml = text
+                Log.d("BODYMAP_DEBUG", "BODYMAP_DEBUG: bodyMapDecodeFinished - successfully read ${selectedGender}_${selectedView}")
+                Log.d("BODYMAP_DEBUG", "BODYMAP_DEBUG: bodyMapLoaded - successfully loaded ${selectedGender}_${selectedView}")
+            } catch (e: Exception) {
+                Log.e("BODYMAP_DEBUG", "BODYMAP_DEBUG: bodyMapLoadFailed: ${e.message}")
+                loadError = e.localizedMessage ?: "Unknown error"
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    val fullHtml = remember(rawHtml) {
+        if (rawHtml == null) return@remember ""
+        """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+            <style>
+                body {
+                    margin: 0;
+                    padding: 0;
+                    background-color: transparent;
+                    display: flex;
+                    justify-content: center;
+                    align-items: center;
+                    width: 100%;
+                    height: 100vh;
+                    overflow: hidden;
+                }
+                svg {
+                    width: 100% !important;
+                    height: 100% !important;
+                    max-height: 95vh;
+                }
+                .bodymap, .joints {
+                    cursor: pointer;
+                    transition: fill 0.2s, stroke 0.2s, opacity 0.2s;
+                }
+                .bodymap:hover, .joints:hover {
+                    filter: brightness(1.2) drop-shadow(0px 0px 6px rgba(123, 94, 167, 0.5));
+                }
+                .bodymap.selected, .joints.selected {
+                    fill: #7B5EA7 !important;
+                    stroke: #4A9B8E !important;
+                    stroke-width: 4px !important;
+                    opacity: 1 !important;
+                }
+                .bodymap.selected path, .joints.selected path, .bodymap.selected ellipse, .joints.selected ellipse {
+                    fill: #7B5EA7 !important;
+                    stroke: #4A9B8E !important;
+                    stroke-width: 4px !important;
+                    opacity: 1 !important;
+                }
+            </style>
+        </head>
+        <body>
+            $rawHtml
+            <script>
+                function initBodyMap() {
+                    var elements = document.querySelectorAll(".bodymap, .joints");
+                    elements.forEach(function(el) {
+                        el.style.cursor = "pointer";
+                        el.addEventListener("click", function(e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            
+                            elements.forEach(function(other) {
+                                other.classList.remove("selected");
+                            });
+                            
+                            el.classList.add("selected");
+                            
+                            if (window.BodyMapInterface && window.BodyMapInterface.onRegionClick) {
+                                window.BodyMapInterface.onRegionClick(el.id);
+                            }
+                        });
+                    });
+                }
+                initBodyMap();
+                window.onload = initBodyMap;
+            </script>
+        </body>
+        </html>
+        """.trimIndent()
+    }
 
     Column(
         modifier = Modifier
@@ -419,37 +534,129 @@ private fun BodyMapTab(hPad: Dp) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = hPad, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "Tap a body area to see targeted exercises",
+            text = "Tap a body zone or joint to see targeted exercises",
             fontSize = 14.sp,
             color = NeutralGray,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 20.dp),
+            textAlign = TextAlign.Center
         )
 
-        // Body map silhouette + interactive zones
-        val mapMaxWidth = minOf(screenWidthDp - hPad * 2, 360.dp)
-        Box(
-            modifier = Modifier.widthIn(max = mapMaxWidth),
-            contentAlignment = Alignment.TopCenter,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            BodyZoneGrid(onRegionClick = { region ->
-                selectedRegion = region
-                coroutineScope.launch { sheetState.show() }
-            })
+            SelectionCapsule(
+                options = listOf("male" to "Male ♂", "female" to "Female ♀"),
+                selectedId = selectedGender,
+                onSelect = { selectedGender = it }
+            )
+
+            SelectionCapsule(
+                options = listOf("parts" to "Body Parts", "joints" to "Joints"),
+                selectedId = selectedView,
+                onSelect = { selectedView = it }
+            )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(480.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isLoading -> {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+                    loadError != null -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Warning,
+                                contentDescription = "Alert",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                            Text(
+                                text = "Unable to load interactive Body Map",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                text = loadError ?: "Unknown error",
+                                color = NeutralGray,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(
+                                onClick = {
+                                    val currentGender = selectedGender
+                                    selectedGender = ""
+                                    selectedGender = currentGender
+                                },
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text("Retry Loading")
+                            }
+                        }
+                    }
+                    rawHtml != null -> {
+                        AndroidView(
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
+                                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    webViewClient = WebViewClient()
+                                    addJavascriptInterface(object {
+                                        @JavascriptInterface
+                                        fun onRegionClick(id: String) {
+                                            post {
+                                                val mapped = mapSvgIdToBodyRegion(id)
+                                                if (mapped != null) {
+                                                    selectedRegion = mapped
+                                                    coroutineScope.launch { sheetState.show() }
+                                                }
+                                            }
+                                        }
+                                    }, "BodyMapInterface")
+                                }
+                            },
+                            update = { webView ->
+                                webView.loadDataWithBaseURL("file:///android_asset/body_map/", fullHtml, "text/html", "UTF-8", null)
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "16 exercises across all body regions",
-            fontSize = 12.sp,
-            color = NeutralGray,
-            textAlign = TextAlign.Center,
+            text = "Interactive Local offline mapping",
+            fontSize = 11.sp,
+            color = NeutralGray.copy(alpha = 0.6f),
+            textAlign = TextAlign.Center
         )
     }
 
-    // Bottom sheet showing exercises for chosen region
     if (selectedRegion != null) {
         ModalBottomSheet(
             onDismissRequest = {
@@ -463,7 +670,6 @@ private fun BodyMapTab(hPad: Dp) {
             val exercises = EXERCISE_CATALOGUE.filter { region in it.bodyRegions }
 
             Column(modifier = Modifier.padding(bottom = 40.dp)) {
-                // Sheet header
                 Row(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -518,84 +724,46 @@ private fun BodyMapTab(hPad: Dp) {
 }
 
 @Composable
-private fun BodyZoneGrid(onRegionClick: (BodyRegion) -> Unit) {
-    val regionColors = mapOf(
-        BodyRegion.HEAD to Color(0xFF7B5EA7),
-        BodyRegion.NECK to Color(0xFF4A9B8E),
-        BodyRegion.CHEST to Color(0xFF5B8ED6),
-        BodyRegion.ARMS to Color(0xFFE8A838),
-        BodyRegion.BACK to Color(0xFF6DBF67),
-        BodyRegion.CORE to Color(0xFFD95F5F),
-        BodyRegion.LEGS to Color(0xFF7DC4B8),
-        BodyRegion.FEET to Color(0xFF8B8B9E),
-        BodyRegion.FULL_BODY to Color(0xFF7B5EA7),
-    )
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+private fun SelectionCapsule(
+    options: List<Pair<String, String>>,
+    selectedId: String,
+    onSelect: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // HEAD (top, centered)
-        BodyZoneButton(BodyRegion.HEAD, regionColors[BodyRegion.HEAD]!!, Modifier.fillMaxWidth(0.55f), onRegionClick)
-
-        // NECK
-        BodyZoneButton(BodyRegion.NECK, regionColors[BodyRegion.NECK]!!, Modifier.fillMaxWidth(0.65f), onRegionClick)
-
-        // CHEST + BACK (side by side)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BodyZoneButton(BodyRegion.CHEST, regionColors[BodyRegion.CHEST]!!, Modifier.weight(1f), onRegionClick)
-            BodyZoneButton(BodyRegion.BACK, regionColors[BodyRegion.BACK]!!, Modifier.weight(1f), onRegionClick)
+        options.forEach { (id, label) ->
+            val isSelected = selectedId == id
+            val bg = if (isSelected) Purple else Color.Transparent
+            val tc = if (isSelected) Color.White else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(bg)
+                    .clickable { onSelect(id) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = tc)
+            }
         }
-
-        // ARMS + CORE (side by side)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BodyZoneButton(BodyRegion.ARMS, regionColors[BodyRegion.ARMS]!!, Modifier.weight(1f), onRegionClick)
-            BodyZoneButton(BodyRegion.CORE, regionColors[BodyRegion.CORE]!!, Modifier.weight(1f), onRegionClick)
-        }
-
-        // LEGS
-        BodyZoneButton(BodyRegion.LEGS, regionColors[BodyRegion.LEGS]!!, Modifier.fillMaxWidth(0.65f), onRegionClick)
-
-        // FEET
-        BodyZoneButton(BodyRegion.FEET, regionColors[BodyRegion.FEET]!!, Modifier.fillMaxWidth(0.55f), onRegionClick)
-
-        Spacer(Modifier.height(4.dp))
-        HorizontalDivider(color = NeutralGray.copy(alpha = 0.2f))
-        Spacer(Modifier.height(4.dp))
-
-        // FULL BODY (wide)
-        BodyZoneButton(BodyRegion.FULL_BODY, regionColors[BodyRegion.FULL_BODY]!!, Modifier.fillMaxWidth(), onRegionClick)
     }
 }
 
-@Composable
-private fun BodyZoneButton(
-    region: BodyRegion,
-    color: Color,
-    modifier: Modifier = Modifier,
-    onClick: (BodyRegion) -> Unit,
-) {
-    val exerciseCount = EXERCISE_CATALOGUE.count { region in it.bodyRegions }
-    Surface(
-        modifier = modifier.clickable { onClick(region) },
-        shape = RoundedCornerShape(12.dp),
-        color = color.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(text = region.emoji, fontSize = 16.sp)
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text(text = region.label, fontSize = 13.sp, color = color, fontWeight = FontWeight.SemiBold)
-                if (exerciseCount > 0) {
-                    Text(text = "$exerciseCount exercise${if (exerciseCount != 1) "s" else ""}", fontSize = 10.sp, color = color.copy(alpha = 0.7f))
-                }
-            }
-        }
+private fun mapSvgIdToBodyRegion(id: String): BodyRegion? {
+    return when (id.lowercase()) {
+        "head" -> BodyRegion.HEAD
+        "neck" -> BodyRegion.NECK
+        "front-shoulders", "shoulders", "traps" -> BodyRegion.NECK
+        "chest" -> BodyRegion.CHEST
+        "arms", "biceps", "triceps", "forearms", "hands", "elbow", "wrist" -> BodyRegion.ARMS
+        "back", "lowerback", "traps-middle" -> BodyRegion.BACK
+        "core", "abdominals", "obliques" -> BodyRegion.CORE
+        "legs", "quads", "calves", "hamstrings", "glutes", "hips", "knees" -> BodyRegion.LEGS
+        "feet", "ankles" -> BodyRegion.FEET
+        else -> null
     }
 }

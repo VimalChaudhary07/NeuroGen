@@ -1,14 +1,21 @@
 package com.vimalchaudhary07.neurogenai.viewmodel
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.model.AuthUiState
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseManager
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseRecoveryManager
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseState
+import com.vimalchaudhary07.neurogenai.startup.StartupCoordinator
+import com.vimalchaudhary07.neurogenai.startup.StartupState
 import com.vimalchaudhary07.neurogenai.repository.AuthRepository
 import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
 import com.vimalchaudhary07.neurogenai.security.AppLockManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,35 +28,144 @@ private const val TAG = "AuthViewModel"
 
 @HiltViewModel
 class AuthViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val authRepository: AuthRepository,
     private val appLockManager: AppLockManager,
     private val userProfileRepository: UserProfileRepository,
+    private val databaseManager: DatabaseManager,
+    private val recoveryManager: DatabaseRecoveryManager,
+    private val startupCoordinator: StartupCoordinator,
 ) : ViewModel(), IAuthViewModel {
 
     private val _uiState = MutableStateFlow(AuthUiState())
     override val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
+    val databaseState: StateFlow<DatabaseState> = databaseManager.state
+    override val startupState: StateFlow<StartupState> = startupCoordinator.state
+
     init {
-        // Load all auth state on IO — never block the main thread.
-        // Sets isStateLoaded=true when done so the NavGraph can route safely.
+        // Start the unified startup sequence through StartupCoordinator
+        startupCoordinator.start()
+
+        // Sync AuthUiState once the central state machine reaches Ready status
+        viewModelScope.launch {
+            startupCoordinator.state.collect { state ->
+                when (state) {
+                    is StartupState.Ready -> {
+                        // DB, Keystore and Auth are healthy! Load final parameters
+                        viewModelScope.launch(Dispatchers.IO) {
+                            val authResult = authRepository.loadAuthState()
+                            val biometricAvailable = appLockManager.isBiometricAvailable()
+                            val profile = try { userProfileRepository.getOrCreateProfile() } catch (e: Exception) { null }
+
+                            _uiState.value = _uiState.value.copy(
+                                isStateLoaded = true,
+                                hasPinSet = authResult.hasPinSet,
+                                biometricEnabled = authResult.biometricEnabled,
+                                biometricAvailable = biometricAvailable,
+                                isLocked = authResult.hasPinSet,
+                                isSetupComplete = authResult.onboardingComplete,
+                                userName = profile?.name ?: "",
+                                tonePreference = profile?.tonePreference ?: "warm",
+                                userAge = profile?.age,
+                                userGender = profile?.gender,
+                                userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                                userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                                therapyStyle = profile?.therapyStyle ?: "supportive",
+                            )
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    // ── Security & Recovery Section ───────────────────────────────────────────
+
+    override fun backupDatabase() {
         viewModelScope.launch(Dispatchers.IO) {
-            val authResult = authRepository.loadAuthState()
-            val biometricAvailable = appLockManager.isBiometricAvailable()
-            val profile = try { userProfileRepository.getOrCreateProfile() } catch (e: Exception) { null }
+            recoveryManager.backupDatabase(context)
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(context, "Database backup created successfully!", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
+    override fun restoreBackup() {
+        viewModelScope.launch {
+            val success = startupCoordinator.restoreBackup()
+            withContext(Dispatchers.Main) {
+                if (success) {
+                    android.widget.Toast.makeText(context, "Database backup restored successfully!", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(context, "Failed to restore backup. No valid backup exists.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun exportUserData(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val profile = userProfileRepository.getOrCreateProfile()
+                val json = """
+                    {
+                        "appName": "NeuroGen",
+                        "exportTimestamp": ${System.currentTimeMillis()},
+                        "profile": {
+                            "name": "${profile.name}",
+                            "age": ${profile.age ?: "null"},
+                            "gender": "${profile.gender ?: "null"}",
+                            "goals": "${profile.goals}",
+                            "conditions": "${profile.conditions}",
+                            "therapyStyle": "${profile.therapyStyle}"
+                        }
+                    }
+                """.trimIndent()
+                
+                withContext(Dispatchers.Main) {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val clip = android.content.ClipData.newPlainText("NeuroGen User Data", json)
+                    clipboard.setPrimaryClip(clip)
+                    android.widget.Toast.makeText(context, "User data exported & copied to clipboard!", android.widget.Toast.LENGTH_LONG).show()
+                }
+                Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: User data exported successfully to clipboard.")
+            } catch (e: Exception) {
+                Log.e("RECOVERY_DEBUG", "Failed to export data: ${e.message}")
+            }
+        }
+    }
+
+    override fun resetDatabase() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isStateLoaded = false) // Trigger overlay loader
+            val success = startupCoordinator.resetDatabase()
             _uiState.value = _uiState.value.copy(
+                isSetupComplete = false,
+                hasPinSet = false,
+                biometricEnabled = false,
                 isStateLoaded = true,
-                hasPinSet = authResult.hasPinSet,
-                biometricEnabled = authResult.biometricEnabled,
-                biometricAvailable = biometricAvailable,
-                // Only lock if a PIN actually exists
-                isLocked = authResult.hasPinSet,
-                isSetupComplete = authResult.onboardingComplete,
-                userName = profile?.name ?: "",
-                tonePreference = profile?.tonePreference ?: "warm",
             )
+            withContext(Dispatchers.Main) {
+                if (success) {
+                    android.widget.Toast.makeText(context, "Database reset completed successfully.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(context, "Failed to reset database.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
-            Log.d(TAG, "AUTH_DEBUG: hasPinSet=${authResult.hasPinSet} | biometricEnabled=${authResult.biometricEnabled} | biometricAvailable=$biometricAvailable | keystoreResult=${authResult.keystoreValidationResult} | onboardingComplete=${authResult.onboardingComplete}")
+    override fun retryDatabase() {
+        viewModelScope.launch {
+            startupCoordinator.retry()
+        }
+    }
+
+    override fun triggerEmergencyRecovery() {
+        viewModelScope.launch {
+            databaseManager.triggerEmergencyRecoveryForTesting()
         }
     }
 
@@ -169,18 +285,30 @@ class AuthViewModel @Inject constructor(
         conditions: List<String>,
         therapyStyle: String,
     ) {
-        _uiState.value = _uiState.value.copy(
-            userAge = age,
-            userGender = gender,
-            userGoals = goals,
-            userConditions = conditions,
-            therapyStyle = therapyStyle,
-            isProfileComplete = _uiState.value.userName.isNotBlank() && age != null,
-        )
+        viewModelScope.launch(Dispatchers.IO) {
+            userProfileRepository.updateDetailedProfile(
+                age = age,
+                gender = gender,
+                goals = goals,
+                conditions = conditions,
+                therapyStyle = therapyStyle
+            )
+            _uiState.value = _uiState.value.copy(
+                userAge = age,
+                userGender = gender,
+                userGoals = goals,
+                userConditions = conditions,
+                therapyStyle = therapyStyle,
+                isProfileComplete = _uiState.value.userName.isNotBlank() && age != null,
+            )
+        }
     }
 
     override fun connectWearable(wearableId: String?) {
-        _uiState.value = _uiState.value.copy(connectedWearable = wearableId)
+        viewModelScope.launch(Dispatchers.IO) {
+            userProfileRepository.updateConnectedWearable(wearableId)
+            _uiState.value = _uiState.value.copy(connectedWearable = wearableId)
+        }
     }
 
     override fun completeOnboarding() {

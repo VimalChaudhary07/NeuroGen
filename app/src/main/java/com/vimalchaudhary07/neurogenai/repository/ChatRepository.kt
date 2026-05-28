@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.repository
 
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseManager
 import com.vimalchaudhary07.neurogenai.data.room.dao.ChatMessageDao
 import com.vimalchaudhary07.neurogenai.data.room.dao.ChatSessionDao
 import com.vimalchaudhary07.neurogenai.data.room.entity.ChatMessage
@@ -7,16 +8,25 @@ import com.vimalchaudhary07.neurogenai.data.room.entity.ChatSession
 import com.vimalchaudhary07.neurogenai.llm.MediaPipeLlmEngine
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 
 @Singleton
 class ChatRepository @Inject constructor(
-    private val chatSessionDao: ChatSessionDao,
-    private val chatMessageDao: ChatMessageDao,
+    private val chatSessionDaoProvider: Provider<ChatSessionDao>,
+    private val chatMessageDaoProvider: Provider<ChatMessageDao>,
     private val llmEngine: MediaPipeLlmEngine,
+    private val databaseManager: DatabaseManager,
 ) {
+    private val chatSessionDao: ChatSessionDao
+        get() = chatSessionDaoProvider.get()
+    private val chatMessageDao: ChatMessageDao
+        get() = chatMessageDaoProvider.get()
     suspend fun startSession(): ChatSession {
+        databaseManager.awaitInitialized()
         val now = System.currentTimeMillis()
         val session = ChatSession(
             id = UUID.randomUUID().toString(),
@@ -27,6 +37,7 @@ class ChatRepository @Inject constructor(
     }
 
     suspend fun endSession(sessionId: String, summary: String) {
+        databaseManager.awaitInitialized()
         val session = chatSessionDao.getSessionById(sessionId) ?: return
         chatSessionDao.update(
             session.copy(
@@ -37,18 +48,59 @@ class ChatRepository @Inject constructor(
         )
     }
 
-    fun getSessions(): Flow<List<ChatSession>> = chatSessionDao.getAllSessions()
+    fun getSessions(): Flow<List<ChatSession>> = flow {
+        databaseManager.awaitInitialized()
+        emitAll(chatSessionDao.getAllSessions())
+    }
 
-    fun getMessages(sessionId: String): Flow<List<ChatMessage>> =
-        chatMessageDao.getMessagesBySession(sessionId)
+    fun getTrashedSessions(): Flow<List<ChatSession>> = flow {
+        databaseManager.awaitInitialized()
+        emitAll(chatSessionDao.getTrashedSessions())
+    }
 
-    suspend fun insertMessage(message: ChatMessage) = chatMessageDao.insert(message)
+    suspend fun trashSession(sessionId: String) {
+        databaseManager.awaitInitialized()
+        chatSessionDao.updateTrashed(sessionId, true)
+    }
 
-    suspend fun getMessagesOnce(sessionId: String): List<ChatMessage> =
-        chatMessageDao.getMessagesBySessionOnce(sessionId)
+    suspend fun restoreSession(sessionId: String) {
+        databaseManager.awaitInitialized()
+        chatSessionDao.updateTrashed(sessionId, false)
+    }
 
-    suspend fun setMessageSavedQuote(messageId: String, isSavedQuote: Boolean) =
+    suspend fun permanentlyDeleteSession(sessionId: String) {
+        databaseManager.awaitInitialized()
+        chatSessionDao.deleteSessionPermanently(sessionId)
+    }
+
+    suspend fun clearTrash() {
+        databaseManager.awaitInitialized()
+        chatSessionDao.clearTrash()
+    }
+
+    fun getMessages(sessionId: String): Flow<List<ChatMessage>> = flow {
+        databaseManager.awaitInitialized()
+        emitAll(chatMessageDao.getMessagesBySession(sessionId))
+    }
+
+    suspend fun insertMessage(message: ChatMessage) {
+        databaseManager.awaitInitialized()
+        chatMessageDao.insert(message)
+    }
+
+    suspend fun getMessagesOnce(sessionId: String): List<ChatMessage> {
+        databaseManager.awaitInitialized()
+        return chatMessageDao.getMessagesBySessionOnce(sessionId)
+    }
+
+    suspend fun setMessageSavedQuote(messageId: String, isSavedQuote: Boolean) {
+        databaseManager.awaitInitialized()
         chatMessageDao.updateSavedQuote(messageId, isSavedQuote)
+    }
+
+    fun isLlmReady(): Boolean = llmEngine.isReady.value
+
+    suspend fun initializeLlm(modelId: String) = llmEngine.initialize(modelId)
 
     fun generateResponse(prompt: String): Flow<String> = llmEngine.generateStream(prompt)
 

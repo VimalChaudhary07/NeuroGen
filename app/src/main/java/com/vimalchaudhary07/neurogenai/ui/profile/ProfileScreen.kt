@@ -94,6 +94,7 @@ fun ProfileScreen(
     wearableViewModel: IWearableViewModel,
     onNavigateToModelManagement: () -> Unit = {},
     onNavigateToSecurity: () -> Unit = {},
+    onNavigateToTrash: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val authState by authViewModel.uiState.collectAsState()
@@ -468,6 +469,27 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("AI Model Management", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Purple)
                         Text("Download, switch, or delete AI models", fontSize = 12.sp, color = NeutralGray)
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = NeutralGray, modifier = Modifier.size(18.dp))
+                }
+            }
+
+            // ── Trashed Sessions ──────────────────────────────────────────
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onNavigateToTrash() },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("🗑️", fontSize = 20.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Trash Bin", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Purple)
+                        Text("View, restore, or permanently delete trashed sessions", fontSize = 12.sp, color = NeutralGray)
                     }
                     Icon(Icons.Rounded.ChevronRight, null, tint = NeutralGray, modifier = Modifier.size(18.dp))
                 }

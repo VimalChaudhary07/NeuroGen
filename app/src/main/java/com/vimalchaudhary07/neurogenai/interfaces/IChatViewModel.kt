@@ -29,4 +29,8 @@ interface IChatViewModel {
     fun dismissCrisisAlert() = Unit
     fun requestBreathingBreak() = Unit
     fun saveMessageAsQuote(messageId: String) = Unit
+    fun trashSession(sessionId: String) = Unit
+    fun restoreSession(sessionId: String) = Unit
+    fun permanentlyDeleteSession(sessionId: String) = Unit
+    fun clearTrash() = Unit
 }

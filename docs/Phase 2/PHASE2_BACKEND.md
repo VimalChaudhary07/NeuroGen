@@ -1,15 +1,3 @@
-# PHASE 2 — Backend Agent | AI Chat Engine + Voice
-## Start after Phase 1 is complete and pushed to main
-
----
-
-You are the Backend Agent for NeuroGen. Phase 1 is complete.
-Now implement the AI inference engine, chat ViewModel, crisis detection, and speech.
-
-Pull latest: `git pull origin main`
-
----
-
 ## TASK 1 — LLM Inference Engine
 
 Create `llm/MediaPipeLlmEngine.kt`:

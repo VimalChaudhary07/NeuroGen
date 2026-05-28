@@ -48,6 +48,10 @@ fun ModelSelectionScreen(
     }
     var expandedModelId by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        viewModel.loadDeviceProfile()
+    }
+
     LaunchedEffect(recommendedModelId) {
         if (expandedModelId == null && recommendedModelId != null) {
             expandedModelId = recommendedModelId

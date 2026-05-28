@@ -19,6 +19,8 @@ import com.vimalchaudhary07.neurogenai.repository.ChatRepository
 import com.vimalchaudhary07.neurogenai.repository.UserProfileRepository
 import com.vimalchaudhary07.neurogenai.speech.SpeechToTextEngine
 import com.vimalchaudhary07.neurogenai.speech.TextToSpeechEngine
+import com.vimalchaudhary07.neurogenai.llm.ModelDownloadManager
+import java.io.File
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDateTime
@@ -39,6 +41,7 @@ class ChatViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
     private val speechEngine: SpeechToTextEngine,
     private val textToSpeechEngine: TextToSpeechEngine,
+    private val modelDownloadManager: ModelDownloadManager,
     @param:ApplicationContext private val context: Context,
 ) : ViewModel(), IChatViewModel {
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -50,9 +53,11 @@ class ChatViewModel @Inject constructor(
     private var messageObserverJob: Job? = null
     private var sessionTimerJob: Job? = null
     private var generationJob: Job? = null
+    private var sessionsObserverJob: Job? = null
 
     init {
         observeVoiceState()
+        observeSessions()
     }
 
     override fun startNewSession() {
@@ -135,6 +140,61 @@ class ChatViewModel @Inject constructor(
                 )
             }
 
+            var activeModelId = userProfileRepository.getOrCreateProfile().activeModelId
+            if (activeModelId.isBlank()) {
+                val firstDownloaded = com.vimalchaudhary07.neurogenai.llm.MODEL_CATALOGUE.firstOrNull {
+                    modelDownloadManager.isModelDownloaded(it.id)
+                }
+                if (firstDownloaded != null) {
+                    activeModelId = firstDownloaded.id
+                    userProfileRepository.setActiveModel(activeModelId)
+                }
+            }
+
+            if (activeModelId.isBlank() || !modelDownloadManager.isModelDownloaded(activeModelId)) {
+                _uiState.update {
+                    it.copy(
+                        isGenerating = false,
+                        isStreaming = false,
+                        error = "No active AI model is downloaded. Please download a model from Settings.",
+                        errorMessage = "No active AI model is downloaded. Please download a model from Settings."
+                    )
+                }
+                return@launch
+            }
+
+            if (!chatRepository.isLlmReady()) {
+                _uiState.update {
+                    it.copy(
+                        isGenerating = true,
+                        isStreaming = false,
+                        streamingText = "",
+                        error = "Initializing secure offline AI therapist...",
+                        errorMessage = "Initializing secure offline AI therapist..."
+                    )
+                }
+                try {
+                    chatRepository.initializeLlm(activeModelId)
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(
+                            isGenerating = false,
+                            isStreaming = false,
+                            error = "Failed to initialize AI model: ${e.localizedMessage}",
+                            errorMessage = "Failed to initialize AI model: ${e.localizedMessage}"
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        isStreaming = true,
+                        error = null,
+                        errorMessage = null
+                    )
+                }
+            }
+
             val prompt = buildPrompt()
             var fullResponse = ""
             chatRepository.generateResponse(prompt)
@@ -189,7 +249,14 @@ class ChatViewModel @Inject constructor(
                 _uiState.update { it.copy(sessionSummary = summary) }
             }
         }
-        _uiState.update { it.copy(isSessionActive = false, isVoiceListening = false, waveformAmplitude = 0f) }
+        _uiState.update {
+            it.copy(
+                activeSessionId = null,
+                isSessionActive = false,
+                isVoiceListening = false,
+                waveformAmplitude = 0f,
+            )
+        }
     }
 
     override fun dismissCrisisAlert() {
@@ -379,6 +446,50 @@ class ChatViewModel @Inject constructor(
                     }
                 }
             }
+        }
+    }
+
+    private fun observeSessions() {
+        sessionsObserverJob?.cancel()
+        sessionsObserverJob = viewModelScope.launch {
+            launch {
+                chatRepository.getSessions().collect { sessions ->
+                    _uiState.update { state ->
+                        state.copy(sessions = sessions.map { it.toUi() })
+                    }
+                }
+            }
+            launch {
+                chatRepository.getTrashedSessions().collect { trashed ->
+                    _uiState.update { state ->
+                        state.copy(trashedSessions = trashed.map { it.toUi() })
+                    }
+                }
+            }
+        }
+    }
+
+    override fun trashSession(sessionId: String) {
+        viewModelScope.launch {
+            chatRepository.trashSession(sessionId)
+        }
+    }
+
+    override fun restoreSession(sessionId: String) {
+        viewModelScope.launch {
+            chatRepository.restoreSession(sessionId)
+        }
+    }
+
+    override fun permanentlyDeleteSession(sessionId: String) {
+        viewModelScope.launch {
+            chatRepository.permanentlyDeleteSession(sessionId)
+        }
+    }
+
+    override fun clearTrash() {
+        viewModelScope.launch {
+            chatRepository.clearTrash()
         }
     }
 

@@ -1,23 +1,37 @@
 package com.vimalchaudhary07.neurogenai.repository
 
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseManager
 import com.vimalchaudhary07.neurogenai.data.room.dao.JournalEntryDao
 import com.vimalchaudhary07.neurogenai.data.room.entity.JournalEntry
 import com.vimalchaudhary07.neurogenai.data.room.entity.JournalEntryFts
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 
 @Singleton
 class JournalRepository @Inject constructor(
-    private val journalEntryDao: JournalEntryDao,
+    private val journalEntryDaoProvider: Provider<JournalEntryDao>,
+    private val databaseManager: DatabaseManager,
 ) {
-    fun observeEntries(): Flow<List<JournalEntry>> = journalEntryDao.getAllEntries()
+    private val journalEntryDao: JournalEntryDao
+        get() = journalEntryDaoProvider.get()
 
-    fun searchEntries(query: String): Flow<List<JournalEntry>> =
-        journalEntryDao.searchEntries(query.trim())
+    fun observeEntries(): Flow<List<JournalEntry>> = flow {
+        databaseManager.awaitInitialized()
+        emitAll(journalEntryDao.getAllEntries())
+    }
+
+    fun searchEntries(query: String): Flow<List<JournalEntry>> = flow {
+        databaseManager.awaitInitialized()
+        emitAll(journalEntryDao.searchEntries(query.trim()))
+    }
 
     suspend fun saveEntry(content: String, moodScore: Int?): JournalEntry {
+        databaseManager.awaitInitialized()
         val cleanContent = content.trim()
         val entry = JournalEntry(
             id = UUID.randomUUID().toString(),
@@ -31,14 +45,19 @@ class JournalRepository @Inject constructor(
         return entry
     }
 
-    suspend fun selectEntry(entryId: String): JournalEntry? = journalEntryDao.getById(entryId)
+    suspend fun selectEntry(entryId: String): JournalEntry? {
+        databaseManager.awaitInitialized()
+        return journalEntryDao.getById(entryId)
+    }
 
     suspend fun deleteEntry(entryId: String) {
+        databaseManager.awaitInitialized()
         journalEntryDao.deleteFtsByEntryId(entryId)
         journalEntryDao.deleteById(entryId)
     }
 
     private suspend fun syncFts(entry: JournalEntry) {
+        // Safe to call directly because the parent method saveEntry already calls awaitInitialized()
         val rowId = journalEntryDao.getRowId(entry.id) ?: return
         journalEntryDao.insertFts(
             JournalEntryFts(

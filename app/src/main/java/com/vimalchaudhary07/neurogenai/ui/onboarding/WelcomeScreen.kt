@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.ui.onboarding
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,7 +23,8 @@ import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 
 @Composable
 fun WelcomeScreen(
-    onBeginClicked: () -> Unit
+    onBeginClicked: () -> Unit,
+    onRestoreClicked: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -97,6 +99,26 @@ fun WelcomeScreen(
                 }
                 
                 Spacer(modifier = Modifier.height(12.dp))
+
+                OutlinedButton(
+                    onClick = onRestoreClicked,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
+                ) {
+                    Text(
+                        text = "Restore from Local Auto-Backup",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
                 
                 Text(
                     text = stringResource(id = R.string.welcome_privacy_note),
@@ -115,7 +137,7 @@ fun WelcomeScreen(
 @Composable
 fun WelcomeScreenPreviewLight() {
     NeuroGenTheme(darkTheme = false) {
-        WelcomeScreen(onBeginClicked = {})
+        WelcomeScreen(onBeginClicked = {}, onRestoreClicked = {})
     }
 }
 
@@ -123,6 +145,6 @@ fun WelcomeScreenPreviewLight() {
 @Composable
 fun WelcomeScreenPreviewDark() {
     NeuroGenTheme(darkTheme = true) {
-        WelcomeScreen(onBeginClicked = {})
+        WelcomeScreen(onBeginClicked = {}, onRestoreClicked = {})
     }
 }

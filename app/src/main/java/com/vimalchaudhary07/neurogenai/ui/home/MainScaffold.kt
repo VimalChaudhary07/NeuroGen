@@ -51,6 +51,7 @@ fun MainScaffold(
     onSelectJournalEntry: (String) -> Unit,
     onNavigateToModelManagement: () -> Unit = {},
     onNavigateToSecurity: () -> Unit = {},
+    onNavigateToTrash: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -145,6 +146,7 @@ fun MainScaffold(
                     wearableViewModel = wearableViewModel,
                     onNavigateToModelManagement = onNavigateToModelManagement,
                     onNavigateToSecurity = onNavigateToSecurity,
+                    onNavigateToTrash = onNavigateToTrash,
                 )
             }
         }

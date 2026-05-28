@@ -4,6 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -50,6 +55,15 @@ fun ActiveChatScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val voiceUiState by viewModel.voiceState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            viewModel.startVoiceInput()
+        } else {
+            Toast.makeText(context, "Microphone permission is required for voice input.", Toast.LENGTH_SHORT).show()
+        }
+    }
     val listState = rememberLazyListState()
     var dismissedBreathingBreak by remember { mutableStateOf(false) }
     var speakingMessageId by remember { mutableStateOf<String?>(null) }
@@ -333,7 +347,16 @@ fun ActiveChatScreen(
                 if (uiState.inputText.isBlank() && !uiState.isGenerating) {
                     FloatingActionButton(
                         onClick = {
-                            viewModel.startVoiceInput()
+                            val recordAudioPermission = Manifest.permission.RECORD_AUDIO
+                            val hasPermission = ContextCompat.checkSelfPermission(
+                                context,
+                                recordAudioPermission
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasPermission) {
+                                viewModel.startVoiceInput()
+                            } else {
+                                permissionLauncher.launch(recordAudioPermission)
+                            }
                         },
                         shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.secondary,

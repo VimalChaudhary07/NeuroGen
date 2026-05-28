@@ -1,11 +1,14 @@
 package com.vimalchaudhary07.neurogenai.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
@@ -16,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -24,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.ui.theme.CrisisRed
 import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
-
 import androidx.compose.ui.window.Dialog
 
 private val Purple = Color(0xFF7B5EA7)
@@ -49,7 +53,7 @@ fun SecurityScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Security Settings",
+                        text = "Security & Storage",
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                         color = Purple
@@ -75,7 +79,8 @@ fun SecurityScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp, vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Description card
@@ -98,7 +103,7 @@ fun SecurityScreen(
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = "Secure your journal logs, mental health statistics, and private therapy conversations with a local secure PIN and optional fingerprint unlock.",
+                        text = "Secure your journal logs, mental health statistics, and private therapy conversations with local secure locks and recovery backup systems.",
                         fontSize = 13.sp,
                         color = NeutralGray,
                         lineHeight = 18.sp
@@ -257,6 +262,45 @@ fun SecurityScreen(
                     }
                 }
             }
+
+            // ── Security & Recovery Card [NEW] ────────────────────────────────
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Security & Recovery",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = Purple,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+
+                    // 1. Export User Data
+                    RecoveryOptionRow(
+                        title = "Export User Data",
+                        subtitle = "Save user profile, model settings, and chat history into a secure JSON backup",
+                        icon = Icons.Rounded.Share,
+                        onClick = { viewModel.backupDatabase() }
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    // 2. Import User Data
+                    RecoveryOptionRow(
+                        title = "Import User Data",
+                        subtitle = "Restore user profile, model settings, and chat history from your JSON backup",
+                        icon = Icons.Rounded.Restore,
+                        onClick = { viewModel.restoreBackup() }
+                    )
+                }
+            }
         }
     }
 
@@ -292,6 +336,8 @@ fun SecurityScreen(
         )
     }
 
+
+
     // ── Dialog / Sheet: Set / Change PIN ─────────────────────────────────────
     if (showPinSetupDialog) {
         PinSetupModal(
@@ -301,6 +347,54 @@ fun SecurityScreen(
                 viewModel.setupPin(newPin)
                 showPinSetupDialog = false
             }
+        )
+    }
+}
+
+@Composable
+private fun RecoveryOptionRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color = Color(0xFF7B5EA7),
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
+            Column {
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    color = NeutralGray
+                )
+            }
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = NeutralGray,
+            modifier = Modifier.size(20.dp)
         )
     }
 }
@@ -464,27 +558,27 @@ private fun PinSetupModal(
                         KeypadButton(digit = "0", onClick = {
                             if (pinError) return@KeypadButton
                             if (step == 1) {
-                                if (firstEntry.length < 4) {
-                                    firstEntry += "0"
-                                    if (firstEntry.length == 4) step = 2
-                                }
-                            } else {
-                                if (confirmEntry.length < 4) {
-                                    confirmEntry += "0"
-                                    if (confirmEntry.length == 4) {
-                                        if (confirmEntry == firstEntry) {
-                                            onSavePin(confirmEntry)
-                                        } else {
-                                            pinError = true
-                                            confirmEntry = ""
-                                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                                                pinError = false
-                                            }, 1000)
+                                    if (firstEntry.length < 4) {
+                                        firstEntry += "0"
+                                        if (firstEntry.length == 4) step = 2
+                                    }
+                                } else {
+                                    if (confirmEntry.length < 4) {
+                                        confirmEntry += "0"
+                                        if (confirmEntry.length == 4) {
+                                            if (confirmEntry == firstEntry) {
+                                                onSavePin(confirmEntry)
+                                            } else {
+                                                pinError = true
+                                                confirmEntry = ""
+                                                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                                                    pinError = false
+                                                }, 1000)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        })
+                            })
 
                         Box(
                             modifier = Modifier

@@ -16,9 +16,24 @@ interface ChatSessionDao {
     @Update
     suspend fun update(session: ChatSession)
 
-    @Query("SELECT * FROM chat_session ORDER BY startTime DESC")
+    @Query("SELECT * FROM chat_session WHERE isTrashed = 0 ORDER BY startTime DESC")
     fun getAllSessions(): Flow<List<ChatSession>>
+
+    @Query("SELECT * FROM chat_session WHERE isTrashed = 1 ORDER BY startTime DESC")
+    fun getTrashedSessions(): Flow<List<ChatSession>>
+
+    @Query("UPDATE chat_session SET isTrashed = :isTrashed WHERE id = :id")
+    suspend fun updateTrashed(id: String, isTrashed: Boolean)
+
+    @Query("DELETE FROM chat_session WHERE id = :id")
+    suspend fun deleteSessionPermanently(id: String)
+
+    @Query("DELETE FROM chat_session WHERE isTrashed = 1")
+    suspend fun clearTrash()
 
     @Query("SELECT * FROM chat_session WHERE id = :id LIMIT 1")
     suspend fun getSessionById(id: String): ChatSession?
+
+    @Query("SELECT * FROM chat_session")
+    suspend fun getAllSessionsOnce(): List<ChatSession>
 }

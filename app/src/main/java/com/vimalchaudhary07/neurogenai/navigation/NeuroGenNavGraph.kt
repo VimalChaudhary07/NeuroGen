@@ -20,6 +20,7 @@ import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IWearableViewModel
 import com.vimalchaudhary07.neurogenai.ui.chat.ActiveChatScreen
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionSummaryScreen
+import com.vimalchaudhary07.neurogenai.ui.chat.TrashSessionsScreen
 import com.vimalchaudhary07.neurogenai.ui.home.MainScaffold
 import com.vimalchaudhary07.neurogenai.ui.insights.MoodEntryScreen
 import com.vimalchaudhary07.neurogenai.ui.journal.JournalEntryScreen
@@ -49,20 +50,28 @@ fun NeuroGenNavGraph(
     val configuredName = authState.userName.ifBlank { "there" }
     val userConditions = authState.userConditions
 
+    // Centralized Navigation Force-Purge on DB Reset:
+    // If onboarding complete turns to false, immediately pop the entire backstack
+    // and drop the user back to the welcome onboarding screen.
+    LaunchedEffect(authState.isSetupComplete, authState.isStateLoaded) {
+        if (authState.isSetupComplete == false && authState.isStateLoaded) {
+            Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: navigationTriggered to welcome onboarding")
+            navController.navigate("welcome") {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = "splash",
         modifier = modifier,
     ) {
         composable("splash") {
+            val startupState by authViewModel.startupState.collectAsState()
             SplashScreen(
-                isAuthStateLoaded = authState.isStateLoaded,
+                startupState = startupState,
                 onSplashComplete = {
-                    // We MUST wait for auth state to finish loading from DataStore/DB.
-                    // Without this check, we routed with hasPinSet=false (default) before
-                    // the real value arrived, sending returning users to onboarding.
-                    // The ViewModel's init {} runs on IO — state arrives within ~100ms.
-                    // SplashScreen gives us 2000ms, so this is always ready in time.
                     val state = authViewModel.authUiState.value
 
                     Log.d("AUTH_DEBUG", buildString {
@@ -103,6 +112,7 @@ fun NeuroGenNavGraph(
                         }
                     }
                 },
+                onRetry = { authViewModel.retryDatabase() }
             )
         }
 
@@ -121,6 +131,7 @@ fun NeuroGenNavGraph(
         composable("welcome") {
             WelcomeScreen(
                 onBeginClicked = { navController.navigate("privacy_pledge") },
+                onRestoreClicked = { authViewModel.restoreBackup() }
             )
         }
 
@@ -179,6 +190,7 @@ fun NeuroGenNavGraph(
                 onSelectJournalEntry = { entryId -> navController.navigate("journal_entry/$entryId") },
                 onNavigateToModelManagement = { navController.navigate("model_management") },
                 onNavigateToSecurity = { navController.navigate("security_settings") },
+                onNavigateToTrash = { navController.navigate("trash_bin") },
             )
         }
 
@@ -204,6 +216,13 @@ fun NeuroGenNavGraph(
                     }
                 },
                 onViewTranscript = {},
+            )
+        }
+
+        composable("trash_bin") {
+            TrashSessionsScreen(
+                viewModel = chatViewModel,
+                onBack = { navController.popBackStack() }
             )
         }
 

@@ -13,4 +13,7 @@ interface WearableSnapshotDao {
 
     @Query("SELECT * FROM wearable_snapshot ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestSnapshot(): WearableSnapshot?
+
+    @Query("SELECT * FROM wearable_snapshot")
+    suspend fun getAllSnapshotsOnce(): List<WearableSnapshot>
 }

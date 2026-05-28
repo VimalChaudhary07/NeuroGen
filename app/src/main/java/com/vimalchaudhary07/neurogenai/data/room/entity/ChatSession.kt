@@ -11,4 +11,5 @@ data class ChatSession(
     val summaryText: String? = null,
     val dominantMood: String? = null,
     val messageCount: Int = 0,
+    val isTrashed: Boolean = false,
 )

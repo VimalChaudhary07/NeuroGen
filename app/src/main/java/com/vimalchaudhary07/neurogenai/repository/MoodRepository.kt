@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.repository
 
+import com.vimalchaudhary07.neurogenai.data.room.DatabaseManager
 import com.vimalchaudhary07.neurogenai.data.room.dao.MoodEntryDao
 import com.vimalchaudhary07.neurogenai.data.room.entity.MoodEntry
 import java.time.Instant
@@ -7,23 +8,33 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.map
 
 @Singleton
 class MoodRepository @Inject constructor(
-    private val moodEntryDao: MoodEntryDao,
+    private val moodEntryDaoProvider: Provider<MoodEntryDao>,
     private val userProfileRepository: UserProfileRepository,
+    private val databaseManager: DatabaseManager,
 ) {
-    fun observeMoodState(now: Long = System.currentTimeMillis()): Flow<MoodAnalytics> {
+    private val moodEntryDao: MoodEntryDao
+        get() = moodEntryDaoProvider.get()
+    fun observeMoodState(now: Long = System.currentTimeMillis()): Flow<MoodAnalytics> = flow {
+        databaseManager.awaitInitialized()
         val range = monthGridRange(now)
-        return moodEntryDao.observeMoodEntriesBetween(range.startMillis, range.endMillis).map { entries ->
-            buildAnalytics(entries, now)
-        }
+        emitAll(
+            moodEntryDao.observeMoodEntriesBetween(range.startMillis, range.endMillis).map { entries ->
+                buildAnalytics(entries, now)
+            }
+        )
     }
 
     suspend fun logMood(score: Int, emotions: List<String>, note: String?) {
+        databaseManager.awaitInitialized()
         val entry = MoodEntry(
             id = "mood-${System.currentTimeMillis()}",
             timestamp = System.currentTimeMillis(),
@@ -37,6 +48,7 @@ class MoodRepository @Inject constructor(
     }
 
     suspend fun deleteMoodEntry(entryId: String) {
+        databaseManager.awaitInitialized()
         moodEntryDao.deleteById(entryId)
         userProfileRepository.updateMoodStreak(calculateStreak(moodEntryDao.getAll()))
     }

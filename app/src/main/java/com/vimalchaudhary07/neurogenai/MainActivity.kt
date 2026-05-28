@@ -6,8 +6,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.vimalchaudhary07.neurogenai.startup.StartupState
 import com.vimalchaudhary07.neurogenai.navigation.NeuroGenNavGraph
+import com.vimalchaudhary07.neurogenai.ui.system.DatabaseRecoveryScreen
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
 import com.vimalchaudhary07.neurogenai.viewmodel.AuthViewModel
 import com.vimalchaudhary07.neurogenai.viewmodel.ChatViewModel
@@ -31,20 +35,38 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         setContent {
             NeuroGenTheme {
-                // No wrapping Scaffold here — each screen manages its own insets independently
-                // via safeDrawingPadding() / navigationBarsPadding().
-                // A global Scaffold here caused double-padding on MainScaffold (which has its
-                // own Scaffold), forcing the layout engine to measure the entire NavGraph
-                // twice and skipping 32+ frames on startup.
-                NeuroGenNavGraph(
-                    authViewModel = authViewModel,
-                    modelSetupViewModel = modelSetupViewModel,
-                    chatViewModel = chatViewModel,
-                    moodViewModel = moodViewModel,
-                    journalViewModel = journalViewModel,
-                    wearableViewModel = wearableViewModel,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                val startupState by authViewModel.startupState.collectAsState()
+
+                when (val state = startupState) {
+                    is StartupState.Error -> {
+                        val dbState by authViewModel.databaseState.collectAsState()
+                        val errorType = if (dbState is com.vimalchaudhary07.neurogenai.data.room.DatabaseState.Error) {
+                            (dbState as com.vimalchaudhary07.neurogenai.data.room.DatabaseState.Error).errorType
+                        } else {
+                            com.vimalchaudhary07.neurogenai.data.room.DatabaseErrorType.UNKNOWN
+                        }
+
+                        DatabaseRecoveryScreen(
+                            errorMessage = state.message,
+                            errorType = errorType,
+                            onReset = { authViewModel.resetDatabase() },
+                            onRetry = { authViewModel.retryDatabase() },
+                            onRestore = { authViewModel.restoreBackup() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    else -> {
+                        NeuroGenNavGraph(
+                            authViewModel = authViewModel,
+                            modelSetupViewModel = modelSetupViewModel,
+                            chatViewModel = chatViewModel,
+                            moodViewModel = moodViewModel,
+                            journalViewModel = journalViewModel,
+                            wearableViewModel = wearableViewModel,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
             }
         }
     }

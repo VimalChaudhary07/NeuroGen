@@ -44,4 +44,7 @@ interface JournalEntryDao {
 
     @Query("SELECT rowid FROM journal_entry WHERE id = :entryId LIMIT 1")
     suspend fun getRowId(entryId: String): Int?
+
+    @Query("SELECT * FROM journal_entry")
+    suspend fun getAllEntriesOnce(): List<JournalEntry>
 }

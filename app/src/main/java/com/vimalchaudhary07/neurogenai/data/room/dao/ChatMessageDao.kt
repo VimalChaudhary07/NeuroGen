@@ -23,4 +23,7 @@ interface ChatMessageDao {
 
     @Query("SELECT COUNT(*) FROM chat_message WHERE sessionId = :sessionId")
     suspend fun countMessages(sessionId: String): Int
+
+    @Query("SELECT * FROM chat_message")
+    suspend fun getAllMessagesOnce(): List<ChatMessage>
 }
