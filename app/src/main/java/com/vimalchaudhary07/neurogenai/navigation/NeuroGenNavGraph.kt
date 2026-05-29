@@ -95,35 +95,39 @@ fun NeuroGenNavGraph(
 
                     Log.d("AUTH_DEBUG", buildString {
                         append("isStateLoaded=${state.isStateLoaded} | ")
+                        append("isSetupComplete=${state.isSetupComplete} | ")
                         append("hasPinSet=${state.hasPinSet} | ")
-                        append("isLocked=${state.isLocked} | ")
-                        append("biometricAvailable=${state.biometricAvailable}")
+                        append("isLocked=${state.isLocked}")
                     })
 
                     when {
-                        // Auth state not loaded yet
+                        // RC4/RC5 FIX: If state not loaded yet, do NOT navigate anywhere.
+                        // Routing to 'welcome' as a "safe default" was treating restored sessions
+                        // as fresh installs and destroying imported data.
+                        // In practice this branch should never fire because SplashScreen only
+                        // calls onSplashComplete() when StartupState.Ready — which means
+                        // AuthViewModel has already set isStateLoaded=true.
                         !state.isStateLoaded -> {
-                            Log.w("AUTH_DEBUG", "State not loaded after splash — routing to welcome as safe default")
-                            navController.navigate("welcome") {
-                                popUpTo("splash") { inclusive = true }
-                            }
+                            Log.w("AUTH_DEBUG", "State not loaded after splash — staying on splash (should not happen)")
+                            // Do nothing — stay on splash. The StartupCoordinator will
+                            // emit Ready again once state is truly loaded.
                         }
 
-                        // Fresh install / onboarding incomplete → onboarding flow
+                        // Onboarding incomplete → show welcome/setup flow
                         !state.isSetupComplete -> {
                             navController.navigate("welcome") {
                                 popUpTo("splash") { inclusive = true }
                             }
                         }
 
-                        // Onboarding complete but PIN is disabled → directly to home
+                        // Setup complete, no PIN → go directly to home
                         !state.hasPinSet -> {
                             navController.navigate("home") {
                                 popUpTo("splash") { inclusive = true }
                             }
                         }
 
-                        // Onboarding complete and PIN is set → lock screen
+                        // Setup complete + PIN set → show lock screen
                         else -> {
                             navController.navigate("lock") {
                                 popUpTo("splash") { inclusive = true }

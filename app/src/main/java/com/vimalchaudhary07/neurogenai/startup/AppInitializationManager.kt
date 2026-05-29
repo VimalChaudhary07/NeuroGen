@@ -52,57 +52,58 @@ class AppInitializationManager @Inject constructor(
         Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: startupStateChanged to Initializing")
         _state.value = StartupState.Initializing
 
-        // Stage 1: Lightweight checks (KeyStore responsive)
+        // Stage 1: Lightweight Keystore check
         try {
-            val keystore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: Keystore checked successfully.")
         } catch (e: Exception) {
             Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Keystore error: ${e.message}")
         }
 
-        // Stage 2: Database validation
+        // Stage 2: Database initialization
         Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: startupStateChanged to CheckingDatabase")
         _state.value = StartupState.CheckingDatabase
 
         databaseManager.initialize()
 
-        // Wait for databaseManager state to settle (Success or Error)
-        val dbState = databaseManager.state.first { 
-            it is DatabaseState.Success || it is DatabaseState.Error 
+        val dbState = databaseManager.state.first {
+            it is DatabaseState.Success || it is DatabaseState.Error
         }
 
         when (dbState) {
             is DatabaseState.Success -> {
-                recoveryAttempts = 0 // Reset attempts on successful boot
+                recoveryAttempts = 0
                 Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: startupStateChanged to DatabaseReady")
                 _state.value = StartupState.DatabaseReady
                 proceedToAuth()
             }
             is DatabaseState.Error -> {
-                Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Database validation failed. recoveryAttempts=$recoveryAttempts")
+                Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Database error. recoveryAttempts=$recoveryAttempts")
                 if (recoveryAttempts < 2) {
                     recoveryAttempts++
-                    Log.w("STARTUP_DEBUG", "STARTUP_DEBUG: Initiating automatic database reset for recovery (Attempt $recoveryAttempts of 2)...")
+                    Log.w("STARTUP_DEBUG", "STARTUP_DEBUG: Initiating DB reset (Attempt $recoveryAttempts of 2)...")
                     _state.value = StartupState.RecoveringDatabase
-                    
+
                     try {
                         databaseManager.resetDatabase()
-                        
-                        // Clear auth preferences and onboarding states cleanly
+
+                        // RC5 FIX: Do NOT reset onboardingComplete here.
+                        // Only clear auth if this is genuinely a fresh start (no data existed).
+                        // Resetting onboardingComplete = false here destroys restored sessions.
+                        // The user's onboarding/auth state is in DataStore — untouched by DB reset.
                         authRepository.removeAllAuth()
-                        authRepository.setOnboardingComplete(false)
-                        
-                        Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: Reset succeeded, retrying startup...")
+                        // NOTE: intentionally NOT calling setOnboardingComplete(false)
+
+                        Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: DB reset succeeded, retrying startup...")
                         executeStartup()
                     } catch (e: Exception) {
-                        Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Reset failed: ${e.message}")
-                        _state.value = StartupState.Error("Database reset failed during recovery: ${e.localizedMessage}")
+                        Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: DB reset failed: ${e.message}")
+                        _state.value = StartupState.Error("Database reset failed: ${e.localizedMessage}")
                     }
                 } else {
-                    Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Recovery attempts exceeded limit. Displaying Fatal Recovery Screen.")
-                    _state.value = StartupState.RecoveringDatabase
+                    Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Recovery attempts exceeded. Fatal error.")
                     _state.value = StartupState.Error(
-                        "FATAL DATABASE SECURITY ALERT: ${dbState.message}. To safeguard your privacy, your storage has been quarantined. Please restore from a secure local JSON backup or perform a complete reset."
+                        "FATAL DATABASE ERROR: ${dbState.message}. Please restore from backup or reset the app."
                     )
                 }
             }
@@ -114,12 +115,12 @@ class AppInitializationManager @Inject constructor(
         Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: startupStateChanged to AuthCheck")
         _state.value = StartupState.AuthCheck
 
-        // Wait for DB completely active
         databaseManager.awaitInitialized()
 
         try {
             authRepository.loadAuthState()
             appLockManager.isBiometricAvailable()
+            // getOrCreateProfile uses IGNORE conflict — will not overwrite a restored profile
             userProfileRepository.getOrCreateProfile()
         } catch (e: Exception) {
             Log.e("STARTUP_DEBUG", "STARTUP_DEBUG: Auth/Profile loading error: ${e.message}")
@@ -131,22 +132,16 @@ class AppInitializationManager @Inject constructor(
 
     suspend fun resetDatabase(): Boolean = withContext(Dispatchers.IO) {
         startupMutex.withLock {
-            recoveryAttempts = 0 // Reset attempt counter on manual reset
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryStarted - initiating reset")
+            recoveryAttempts = 0
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: Manual DB reset started")
             databaseManager.resetDatabase()
-            
-            // Clear auth preferences and onboarding states cleanly
             try {
                 authRepository.removeAllAuth()
                 authRepository.setOnboardingComplete(false)
             } catch (e: Exception) {
-                Log.e("RECOVERY_DEBUG", "Failed to reset auth preferences: ${e.message}")
+                Log.e("RECOVERY_DEBUG", "Failed to reset auth prefs: ${e.message}")
             }
-            
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryCompleted - reset succeeded")
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryFlagsCleared - restarting startup")
-            
-            // Restart initialization cleanly
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: Manual DB reset complete")
             executeStartup()
             true
         }
@@ -154,14 +149,14 @@ class AppInitializationManager @Inject constructor(
 
     suspend fun restoreBackup(): Boolean = withContext(Dispatchers.IO) {
         startupMutex.withLock {
-            recoveryAttempts = 0 // Reset attempt counter on manual restore
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryStarted - initiating restore")
+            recoveryAttempts = 0
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackup started")
+            _state.value = StartupState.RestoringBackup
             val success = databaseManager.restoreBackup()
-            
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryCompleted - restore finished")
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: recoveryFlagsCleared - restarting startup")
-            
-            // Restart initialization cleanly
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackup finished success=$success")
+            _state.value = StartupState.VerifyingRestore
+            // RC6 FIX: executeStartup() is called here INSIDE the mutex — this is safe
+            // because restoreBackup() itself does not call executeStartup().
             executeStartup()
             success
         }
@@ -170,9 +165,14 @@ class AppInitializationManager @Inject constructor(
     suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
         startupMutex.withLock {
             recoveryAttempts = 0
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson - starting")
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson started")
+            _state.value = StartupState.RestoringBackup
             val success = databaseManager.restoreBackupFromJson(jsonText)
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson - success=$success")
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson finished success=$success")
+            _state.value = StartupState.VerifyingRestore
+            // RC6 FIX: executeStartup() is called here INSIDE the mutex.
+            // databaseManager.restoreBackupFromJson() no longer calls executeStartup()
+            // so there is no recursive mutex acquisition.
             executeStartup()
             success
         }
@@ -180,7 +180,7 @@ class AppInitializationManager @Inject constructor(
 
     suspend fun retry() = withContext(Dispatchers.IO) {
         startupMutex.withLock {
-            recoveryAttempts = 0 // Reset attempt counter on manual retry
+            recoveryAttempts = 0
             Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: Retry triggered.")
             executeStartup()
         }

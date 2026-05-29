@@ -108,29 +108,10 @@ class AuthViewModel @Inject constructor(
     override fun restoreBackup() {
         _uiState.value = _uiState.value.copy(isRestoring = true)
         viewModelScope.launch {
-            val success = startupCoordinator.restoreBackup()
+            val success = withContext(Dispatchers.IO) { startupCoordinator.restoreBackup() }
             withContext(Dispatchers.Main) {
                 if (success) {
-                    // Re-load the auth state so isSetupComplete reflects the restored data
-                    val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
-                    val profile = try { withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() } } catch (e: Exception) { null }
-                    _uiState.value = _uiState.value.copy(
-                        isRestoring = false,
-                        isStateLoaded = true,
-                        hasPinSet = authResult.hasPinSet,
-                        biometricEnabled = authResult.biometricEnabled,
-                        biometricAvailable = appLockManager.isBiometricAvailable(),
-                        isLocked = authResult.hasPinSet,
-                        isSetupComplete = authResult.onboardingComplete,
-                        userName = profile?.name ?: "",
-                        tonePreference = profile?.tonePreference ?: "warm",
-                        userAge = profile?.age,
-                        userGender = profile?.gender,
-                        userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-                        userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-                        therapyStyle = profile?.therapyStyle ?: "supportive",
-                        restoreSuccess = true,
-                    )
+                    reloadStateAfterRestore()
                     android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     _uiState.value = _uiState.value.copy(isRestoring = false)
@@ -160,7 +141,6 @@ class AuthViewModel @Inject constructor(
                             Log.e(TAG, "restoreFromUri: Could not open input stream for URI: $uri")
                             return@withContext false
                         }
-                    // Inject into a fresh DB
                     startupCoordinator.restoreBackupFromJson(jsonText)
                 } catch (e: Exception) {
                     Log.e(TAG, "restoreFromUri: Exception reading URI: ${e.message}", e)
@@ -169,25 +149,7 @@ class AuthViewModel @Inject constructor(
             }
             withContext(Dispatchers.Main) {
                 if (success) {
-                    val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
-                    val profile = try { withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() } } catch (e: Exception) { null }
-                    _uiState.value = _uiState.value.copy(
-                        isRestoring = false,
-                        isStateLoaded = true,
-                        hasPinSet = authResult.hasPinSet,
-                        biometricEnabled = authResult.biometricEnabled,
-                        biometricAvailable = appLockManager.isBiometricAvailable(),
-                        isLocked = authResult.hasPinSet,
-                        isSetupComplete = authResult.onboardingComplete,
-                        userName = profile?.name ?: "",
-                        tonePreference = profile?.tonePreference ?: "warm",
-                        userAge = profile?.age,
-                        userGender = profile?.gender,
-                        userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-                        userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-                        therapyStyle = profile?.therapyStyle ?: "supportive",
-                        restoreSuccess = true,
-                    )
+                    reloadStateAfterRestore()
                     android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
                     _uiState.value = _uiState.value.copy(isRestoring = false)
@@ -195,6 +157,41 @@ class AuthViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Reloads all auth and profile state after a successful restore.
+     * Must be called on Dispatchers.Main. Does IO internally.
+     *
+     * This correctly picks up the restored PIN hash and onboarding flag
+     * from DataStore (restored by DatabaseRecoveryManager.restoreFromJson).
+     */
+    private suspend fun reloadStateAfterRestore() {
+        val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
+        val profile = try {
+            withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() }
+        } catch (e: Exception) {
+            Log.e(TAG, "reloadStateAfterRestore: profile load failed: ${e.message}")
+            null
+        }
+        _uiState.value = _uiState.value.copy(
+            isRestoring = false,
+            isStateLoaded = true,
+            hasPinSet = authResult.hasPinSet,
+            biometricEnabled = authResult.biometricEnabled,
+            biometricAvailable = appLockManager.isBiometricAvailable(),
+            isLocked = authResult.hasPinSet,
+            isSetupComplete = authResult.onboardingComplete,
+            userName = profile?.name ?: "",
+            tonePreference = profile?.tonePreference ?: "warm",
+            userAge = profile?.age,
+            userGender = profile?.gender,
+            userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+            userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+            therapyStyle = profile?.therapyStyle ?: "supportive",
+            restoreSuccess = true,
+        )
+        Log.d(TAG, "reloadStateAfterRestore: hasPinSet=${authResult.hasPinSet} isSetupComplete=${authResult.onboardingComplete}")
     }
 
     override fun exportUserData(context: Context) {

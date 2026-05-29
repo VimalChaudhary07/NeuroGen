@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 abstract class UserProfileDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // IGNORE: if a profile already exists (e.g. restored from backup) do NOT overwrite it.
+    // The public insert() wrapper enforces SINGLE_USER_ID so this is always a single row.
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun insertInternal(profile: UserProfile)
 
     @Update

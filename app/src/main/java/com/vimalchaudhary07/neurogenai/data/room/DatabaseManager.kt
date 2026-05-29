@@ -42,8 +42,12 @@ class DatabaseManager @Inject constructor(
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
         if (_state.value is DatabaseState.Success) return@withContext
-        
-        closeDatabaseSafely() // Ensure any previous stale helper is closed before we re-attempt open
+
+        // Only close the DB if it's in a bad state — never close a healthy open DB
+        if (_state.value is DatabaseState.Error || _state.value is DatabaseState.Uninitialized) {
+            closeDatabaseSafely()
+        }
+
         Log.d("DB_DEBUG", "DB_DEBUG: Starting Database Staged Initialization (Stage 2)")
         _state.value = DatabaseState.Loading
 
@@ -163,32 +167,37 @@ class DatabaseManager @Inject constructor(
     }
 
     suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
-        Log.d("DB_DEBUG", "DB_DEBUG: Attempting to restore from pre-read JSON text...")
+        Log.d("DB_DEBUG", "DB_DEBUG: Restoring from pre-read JSON text...")
 
-        // Reset existing DB
+        // Close and delete existing DB files
         closeDatabaseSafely()
         val dbFile = context.getDatabasePath("neurogenai.db")
         try {
             if (dbFile.exists()) dbFile.delete()
-            val walFile = java.io.File(dbFile.path + "-wal")
-            if (walFile.exists()) walFile.delete()
-            val shmFile = java.io.File(dbFile.path + "-shm")
-            if (shmFile.exists()) shmFile.delete()
+            java.io.File(dbFile.path + "-wal").takeIf { it.exists() }?.delete()
+            java.io.File(dbFile.path + "-shm").takeIf { it.exists() }?.delete()
         } catch (ignored: Exception) {}
 
-        // Re-initialize fresh encrypted DB
+        // Initialize fresh empty encrypted DB
         _state.value = DatabaseState.Uninitialized
         initialize()
 
-        // Restore from the JSON text
-        val restored = recoveryManager.restoreFromJsonText(jsonText)
-        if (restored) {
-            Log.d("DB_DEBUG", "DB_DEBUG: Restore from JSON text succeeded.")
-            try { preferencesManager.setOnboardingComplete(true) } catch (e: Exception) { /* ignore */ }
-        } else {
-            Log.e("DB_DEBUG", "DB_DEBUG: Restore from JSON text failed.")
-            handleInitializationError(DatabaseErrorType.UNKNOWN, "Failed to restore from JSON.")
+        // Wait for DB to be ready before inserting rows
+        val dbState = state.first { it is DatabaseState.Success || it is DatabaseState.Error }
+        if (dbState is DatabaseState.Error) {
+            Log.e("DB_DEBUG", "DB_DEBUG: DB init failed before JSON restore: ${dbState.message}")
+            return@withContext false
         }
+
+        // Restore JSON into fresh DB (includes preferences restoration)
+        val restored = recoveryManager.restoreFromJsonText(jsonText)
+        if (!restored) {
+            Log.e("DB_DEBUG", "DB_DEBUG: JSON restore failed.")
+            handleInitializationError(DatabaseErrorType.UNKNOWN, "Failed to restore from JSON.")
+        } else {
+            Log.d("DB_DEBUG", "DB_DEBUG: JSON restore succeeded.")
+        }
+        // NOTE: Do NOT call executeStartup() here — AppInitializationManager owns that.
         restored
     }
 }
