@@ -85,9 +85,21 @@ class AuthViewModel @Inject constructor(
 
     override fun backupDatabase() {
         viewModelScope.launch(Dispatchers.IO) {
-            recoveryManager.backupDatabase(context)
+            val savedPath = recoveryManager.backupDatabase(context)
             withContext(Dispatchers.Main) {
-                android.widget.Toast.makeText(context, "Database backup created successfully!", android.widget.Toast.LENGTH_SHORT).show()
+                if (savedPath != null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Backup saved to: $savedPath",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(
+                        context,
+                        "Backup failed. Could not write to storage.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }

@@ -71,13 +71,13 @@ class DatabaseManager @Inject constructor(
             val db = databaseHolder.getDatabase()
             // Force database open and run migrations
             db.openHelper.writableDatabase
-            
+
             val currentVersion = db.openHelper.writableDatabase.version
             Log.d("DB_DEBUG", "DB_DEBUG: Database opened successfully. Schema verified. currentVersion=$currentVersion")
-            
-            // Create JSON backup on successful open
-            recoveryManager.backupDatabase(context)
-            
+
+            // NOTE: Do NOT auto-backup here — that would overwrite the user's
+            // manual export with whatever is in the DB at launch time.
+
             _state.value = DatabaseState.Success
             Log.d("DB_DEBUG", "DB_DEBUG: dbRecovered - Database fully active.")
         } catch (e: Exception) {
@@ -150,8 +150,6 @@ class DatabaseManager @Inject constructor(
             } catch (e: Exception) {
                 Log.e("DB_DEBUG", "Failed to mark onboarding as complete during restore: ${e.message}")
             }
-            // Create a fresh JSON backup representing the newly active state
-            recoveryManager.backupDatabase(context)
             true
         } else {
             Log.e("DB_DEBUG", "DB_DEBUG: Restore failed. JSON parsing failed or file missing.")

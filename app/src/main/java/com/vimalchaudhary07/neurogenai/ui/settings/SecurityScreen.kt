@@ -301,7 +301,7 @@ fun SecurityScreen(
                             modifier = Modifier.size(16.dp).padding(top = 2.dp)
                         )
                         Text(
-                            text = "Backup is saved to your device's external storage and survives app data clears. Use Export before clearing data, then Import after reinstalling.",
+                            text = "Backup is saved as 'neurogenai_backup.json' in your Downloads folder — visible in the Files app. Export before clearing app data, then Import after reinstalling.",
                             fontSize = 12.sp,
                             color = Teal,
                             lineHeight = 17.sp

@@ -59,13 +59,9 @@ class DatabaseHolder @Inject constructor(
         )
             .openHelperFactory(lazyOpenHelperFactory)
             .addMigrations(*MigrationManager.ALL_MIGRATIONS)
-
-        val isDebug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        if (isDebug) {
-            builder.fallbackToDestructiveMigration(true)
-        } else {
-            builder.fallbackToDestructiveMigration(false)
-        }
+        // NOTE: Do NOT add fallbackToDestructiveMigration — that silently wipes
+        // all user data on any schema mismatch. Let the error propagate so it
+        // can be caught and the user can restore from their backup instead.
 
         return builder.build()
     }
