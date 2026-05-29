@@ -22,6 +22,11 @@ class StartupCoordinator @Inject constructor(
         return initializationManager.restoreBackup()
     }
 
+    /** Restores from JSON text already read from a SAF-picked file URI. */
+    suspend fun restoreBackupFromJson(jsonText: String): Boolean {
+        return initializationManager.restoreBackupFromJson(jsonText)
+    }
+
     suspend fun retry() {
         initializationManager.retry()
     }

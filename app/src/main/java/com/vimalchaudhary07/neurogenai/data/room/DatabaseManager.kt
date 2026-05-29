@@ -161,4 +161,34 @@ class DatabaseManager @Inject constructor(
     fun triggerEmergencyRecoveryForTesting() {
         handleInitializationError(DatabaseErrorType.UNKNOWN, "MANUAL EMERGENCY RECOVERY TRIGGERED FOR DIAGNOSTIC TESTING.")
     }
+
+    suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
+        Log.d("DB_DEBUG", "DB_DEBUG: Attempting to restore from pre-read JSON text...")
+
+        // Reset existing DB
+        closeDatabaseSafely()
+        val dbFile = context.getDatabasePath("neurogenai.db")
+        try {
+            if (dbFile.exists()) dbFile.delete()
+            val walFile = java.io.File(dbFile.path + "-wal")
+            if (walFile.exists()) walFile.delete()
+            val shmFile = java.io.File(dbFile.path + "-shm")
+            if (shmFile.exists()) shmFile.delete()
+        } catch (ignored: Exception) {}
+
+        // Re-initialize fresh encrypted DB
+        _state.value = DatabaseState.Uninitialized
+        initialize()
+
+        // Restore from the JSON text
+        val restored = recoveryManager.restoreFromJsonText(jsonText)
+        if (restored) {
+            Log.d("DB_DEBUG", "DB_DEBUG: Restore from JSON text succeeded.")
+            try { preferencesManager.setOnboardingComplete(true) } catch (e: Exception) { /* ignore */ }
+        } else {
+            Log.e("DB_DEBUG", "DB_DEBUG: Restore from JSON text failed.")
+            handleInitializationError(DatabaseErrorType.UNKNOWN, "Failed to restore from JSON.")
+        }
+        restored
+    }
 }

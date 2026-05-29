@@ -269,6 +269,12 @@ class DatabaseRecoveryManager @Inject constructor(
     // ── Restore / Import ──────────────────────────────────────────────────────
 
     /**
+     * Restores data from backup JSON text (already read from any source).
+     * This is the actual parsing + DAO insertion logic.
+     */
+    suspend fun restoreFromJsonText(jsonText: String): Boolean = restoreFromJson(jsonText)
+
+    /**
      * Restores data from backup JSON.
      * Search order:
      *   1. Public Downloads folder (user's manually exported backup)

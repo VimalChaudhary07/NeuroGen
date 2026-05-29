@@ -167,6 +167,17 @@ class AppInitializationManager @Inject constructor(
         }
     }
 
+    suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
+        startupMutex.withLock {
+            recoveryAttempts = 0
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson - starting")
+            val success = databaseManager.restoreBackupFromJson(jsonText)
+            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson - success=$success")
+            executeStartup()
+            success
+        }
+    }
+
     suspend fun retry() = withContext(Dispatchers.IO) {
         startupMutex.withLock {
             recoveryAttempts = 0 // Reset attempt counter on manual retry

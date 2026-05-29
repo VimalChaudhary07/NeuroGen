@@ -1,5 +1,7 @@
 package com.vimalchaudhary07.neurogenai.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -47,6 +49,13 @@ fun SecurityScreen(
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var isChangingPin by remember { mutableStateOf(false) }
     var showDisableConfirmDialog by remember { mutableStateOf(false) }
+
+    // SAF file picker for Import Data
+    val importPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) viewModel.restoreFromUri(uri)
+    }
 
     Scaffold(
         topBar = {
@@ -301,7 +310,7 @@ fun SecurityScreen(
                             modifier = Modifier.size(16.dp).padding(top = 2.dp)
                         )
                         Text(
-                            text = "Backup is saved as 'neurogenai_backup.json' in your Downloads folder — visible in the Files app. Export before clearing app data, then Import after reinstalling.",
+                            text = "Export saves 'neurogenai_backup.json' to Downloads. To import, tap 'Import Data' and select that file from your Downloads folder.",
                             fontSize = 12.sp,
                             color = Teal,
                             lineHeight = 17.sp
@@ -321,9 +330,9 @@ fun SecurityScreen(
                     // 2. Import User Data
                     RecoveryOptionRow(
                         title = "Import Data",
-                        subtitle = "Restores your backup from external storage — you will be taken into the app automatically",
+                        subtitle = "Tap to pick your backup file from Downloads — restores all data and takes you into the app",
                         icon = Icons.Rounded.Restore,
-                        onClick = { viewModel.restoreBackup() }
+                        onClick = { importPickerLauncher.launch(arrayOf("application/json", "*/*")) }
                     )
                 }
             }

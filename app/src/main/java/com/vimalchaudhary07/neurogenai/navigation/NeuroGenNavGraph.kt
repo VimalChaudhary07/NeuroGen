@@ -1,6 +1,8 @@
 package com.vimalchaudhary07.neurogenai.navigation
 
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -146,9 +148,20 @@ fun NeuroGenNavGraph(
         }
 
         composable("welcome") {
+            // SAF file picker: user selects the neurogenai_backup.json file.
+            // ContentResolver then reads it — no storage permissions required.
+            val restorePickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    authViewModel.restoreFromUri(uri)
+                }
+            }
             WelcomeScreen(
                 onBeginClicked = { navController.navigate("privacy_pledge") },
-                onRestoreClicked = { authViewModel.restoreBackup() },
+                onRestoreClicked = {
+                    restorePickerLauncher.launch(arrayOf("application/json", "*/*"))
+                },
                 isRestoring = authState.isRestoring,
             )
         }

@@ -1,6 +1,7 @@
 package com.vimalchaudhary07.neurogenai.viewmodel
 
 import android.content.Context
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -143,6 +144,58 @@ class AuthViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(restoreSuccess = false)
     }
 
+    /**
+     * Restores from a URI the user explicitly picked via the SAF file picker.
+     * No storage permissions needed — user intent grants access automatically.
+     */
+    override fun restoreFromUri(uri: Uri) {
+        _uiState.value = _uiState.value.copy(isRestoring = true)
+        viewModelScope.launch {
+            val success = withContext(Dispatchers.IO) {
+                try {
+                    val jsonText = context.contentResolver.openInputStream(uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                        ?: run {
+                            Log.e(TAG, "restoreFromUri: Could not open input stream for URI: $uri")
+                            return@withContext false
+                        }
+                    // Inject into a fresh DB
+                    startupCoordinator.restoreBackupFromJson(jsonText)
+                } catch (e: Exception) {
+                    Log.e(TAG, "restoreFromUri: Exception reading URI: ${e.message}", e)
+                    false
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (success) {
+                    val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
+                    val profile = try { withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() } } catch (e: Exception) { null }
+                    _uiState.value = _uiState.value.copy(
+                        isRestoring = false,
+                        isStateLoaded = true,
+                        hasPinSet = authResult.hasPinSet,
+                        biometricEnabled = authResult.biometricEnabled,
+                        biometricAvailable = appLockManager.isBiometricAvailable(),
+                        isLocked = authResult.hasPinSet,
+                        isSetupComplete = authResult.onboardingComplete,
+                        userName = profile?.name ?: "",
+                        tonePreference = profile?.tonePreference ?: "warm",
+                        userAge = profile?.age,
+                        userGender = profile?.gender,
+                        userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                        userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                        therapyStyle = profile?.therapyStyle ?: "supportive",
+                        restoreSuccess = true,
+                    )
+                    android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    _uiState.value = _uiState.value.copy(isRestoring = false)
+                    android.widget.Toast.makeText(context, "Restore failed. The file may be invalid or corrupted.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     override fun exportUserData(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
