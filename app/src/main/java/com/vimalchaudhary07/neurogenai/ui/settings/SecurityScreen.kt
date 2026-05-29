@@ -275,17 +275,43 @@ fun SecurityScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Security & Recovery",
+                        text = "Data Backup & Recovery",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = Purple,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
 
+                    // Info note
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = Teal.copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = Teal,
+                            modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                        )
+                        Text(
+                            text = "Backup is saved to your device's external storage and survives app data clears. Use Export before clearing data, then Import after reinstalling.",
+                            fontSize = 12.sp,
+                            color = Teal,
+                            lineHeight = 17.sp
+                        )
+                    }
+
                     // 1. Export User Data
                     RecoveryOptionRow(
-                        title = "Export User Data",
-                        subtitle = "Save user profile, model settings, and chat history into a secure JSON backup",
+                        title = "Export Data",
+                        subtitle = "Saves profile, model settings & chat history to external storage (survives reinstall)",
                         icon = Icons.Rounded.Share,
                         onClick = { viewModel.backupDatabase() }
                     )
@@ -294,8 +320,8 @@ fun SecurityScreen(
 
                     // 2. Import User Data
                     RecoveryOptionRow(
-                        title = "Import User Data",
-                        subtitle = "Restore user profile, model settings, and chat history from your JSON backup",
+                        title = "Import Data",
+                        subtitle = "Restores your backup from external storage — you will be taken into the app automatically",
                         icon = Icons.Rounded.Restore,
                         onClick = { viewModel.restoreBackup() }
                     )

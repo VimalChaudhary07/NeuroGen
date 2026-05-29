@@ -22,11 +22,25 @@ class DatabaseRecoveryManager @Inject constructor(
     private val wearableSnapshotDaoProvider: Provider<WearableSnapshotDao>,
 ) {
 
+    /**
+     * Returns the backup directory, preferring external storage so the file
+     * survives an "Clear App Data" wipe.  Falls back to internal filesDir if
+     * external storage is not mounted.
+     */
+    private fun getBackupDir(context: Context): File {
+        val externalDir = context.getExternalFilesDir(null)
+        val backupDir = if (externalDir != null && externalDir.exists()) {
+            File(externalDir, "db_backups")
+        } else {
+            File(context.filesDir, "db_backups")
+        }
+        if (!backupDir.exists()) backupDir.mkdirs()
+        return backupDir
+    }
+
     suspend fun backupDatabase(context: Context) {
         try {
-            val backupDir = File(context.filesDir, "db_backups")
-            if (!backupDir.exists()) backupDir.mkdirs()
-
+            val backupDir = getBackupDir(context)
             val backupFile = File(backupDir, "neurogenai_backup.json")
             Log.d("DB_DEBUG", "DB_DEBUG: Starting JSON Database Export...")
 
@@ -148,7 +162,7 @@ class DatabaseRecoveryManager @Inject constructor(
     }
 
     suspend fun restoreBackup(context: Context): Boolean {
-        val backupDir = File(context.filesDir, "db_backups")
+        val backupDir = getBackupDir(context)
         val backupFile = File(backupDir, "neurogenai_backup.json")
         if (!backupFile.exists()) {
             Log.w("DB_DEBUG", "DB_DEBUG: Restore failed. JSON Backup file does not exist.")

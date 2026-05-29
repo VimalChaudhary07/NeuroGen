@@ -62,6 +62,23 @@ fun NeuroGenNavGraph(
         }
     }
 
+    // After a successful import/restore, navigate directly into the app.
+    LaunchedEffect(authState.restoreSuccess) {
+        if (authState.restoreSuccess) {
+            authViewModel.consumeRestoreSuccess() // consume the one-shot event
+            Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: navigationTriggered after restore — hasPinSet=${authState.hasPinSet}")
+            if (authState.hasPinSet) {
+                navController.navigate("lock") {
+                    popUpTo(0) { inclusive = true }
+                }
+            } else {
+                navController.navigate("home") {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = "splash",
@@ -131,7 +148,8 @@ fun NeuroGenNavGraph(
         composable("welcome") {
             WelcomeScreen(
                 onBeginClicked = { navController.navigate("privacy_pledge") },
-                onRestoreClicked = { authViewModel.restoreBackup() }
+                onRestoreClicked = { authViewModel.restoreBackup() },
+                isRestoring = authState.isRestoring,
             )
         }
 

@@ -51,4 +51,6 @@ interface IAuthViewModel {
     fun resetDatabase() = Unit
     fun retryDatabase() = Unit
     fun triggerEmergencyRecovery() = Unit
+    /** Called by the NavGraph after consuming the restoreSuccess one-shot event. */
+    fun consumeRestoreSuccess() = Unit
 }

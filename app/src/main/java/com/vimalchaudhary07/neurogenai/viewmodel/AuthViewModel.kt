@@ -93,17 +93,44 @@ class AuthViewModel @Inject constructor(
     }
 
     override fun restoreBackup() {
+        _uiState.value = _uiState.value.copy(isRestoring = true)
         viewModelScope.launch {
             val success = startupCoordinator.restoreBackup()
             withContext(Dispatchers.Main) {
                 if (success) {
-                    android.widget.Toast.makeText(context, "Database backup restored successfully!", android.widget.Toast.LENGTH_SHORT).show()
+                    // Re-load the auth state so isSetupComplete reflects the restored data
+                    val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
+                    val profile = try { withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() } } catch (e: Exception) { null }
+                    _uiState.value = _uiState.value.copy(
+                        isRestoring = false,
+                        isStateLoaded = true,
+                        hasPinSet = authResult.hasPinSet,
+                        biometricEnabled = authResult.biometricEnabled,
+                        biometricAvailable = appLockManager.isBiometricAvailable(),
+                        isLocked = authResult.hasPinSet,
+                        isSetupComplete = authResult.onboardingComplete,
+                        userName = profile?.name ?: "",
+                        tonePreference = profile?.tonePreference ?: "warm",
+                        userAge = profile?.age,
+                        userGender = profile?.gender,
+                        userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                        userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
+                        therapyStyle = profile?.therapyStyle ?: "supportive",
+                        restoreSuccess = true,
+                    )
+                    android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
                 } else {
-                    android.widget.Toast.makeText(context, "Failed to restore backup. No valid backup exists.", android.widget.Toast.LENGTH_LONG).show()
+                    _uiState.value = _uiState.value.copy(isRestoring = false)
+                    android.widget.Toast.makeText(context, "Restore failed. No valid backup found.", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
+
+    override fun consumeRestoreSuccess() {
+        _uiState.value = _uiState.value.copy(restoreSuccess = false)
+    }
+
 
     override fun exportUserData(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {

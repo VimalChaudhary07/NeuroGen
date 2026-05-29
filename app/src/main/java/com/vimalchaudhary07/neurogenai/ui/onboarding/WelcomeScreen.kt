@@ -6,7 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +25,7 @@ import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 fun WelcomeScreen(
     onBeginClicked: () -> Unit,
     onRestoreClicked: () -> Unit,
+    isRestoring: Boolean = false,
 ) {
     Box(
         modifier = Modifier
@@ -50,9 +51,9 @@ fun WelcomeScreen(
                     contentDescription = "NeuroGen Illustration",
                     modifier = Modifier.size(200.dp)
                 )
-                
+
                 Spacer(modifier = Modifier.height(36.dp))
-                
+
                 Text(
                     text = stringResource(id = R.string.welcome_title),
                     fontSize = 32.sp,
@@ -61,9 +62,9 @@ fun WelcomeScreen(
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center
                 )
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 Text(
                     text = stringResource(id = R.string.welcome_subtitle),
                     fontSize = 16.sp,
@@ -83,6 +84,7 @@ fun WelcomeScreen(
             ) {
                 Button(
                     onClick = onBeginClicked,
+                    enabled = !isRestoring,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
@@ -97,11 +99,11 @@ fun WelcomeScreen(
                         color = Color.White
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedButton(
-                    onClick = onRestoreClicked,
+                    onClick = { if (!isRestoring) onRestoreClicked() },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
@@ -111,15 +113,29 @@ fun WelcomeScreen(
                         contentColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(
-                        text = "Restore from Local Auto-Backup",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (isRestoring) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Restoring backup…",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    } else {
+                        Text(
+                            text = "Restore from Backup",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Text(
                     text = stringResource(id = R.string.welcome_privacy_note),
                     fontSize = 12.sp,
