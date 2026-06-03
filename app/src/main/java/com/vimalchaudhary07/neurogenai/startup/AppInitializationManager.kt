@@ -91,7 +91,6 @@ class AppInitializationManager @Inject constructor(
                         // Only clear auth if this is genuinely a fresh start (no data existed).
                         // Resetting onboardingComplete = false here destroys restored sessions.
                         // The user's onboarding/auth state is in DataStore — untouched by DB reset.
-                        authRepository.removeAllAuth()
                         // NOTE: intentionally NOT calling setOnboardingComplete(false)
 
                         Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: DB reset succeeded, retrying startup...")
@@ -144,37 +143,6 @@ class AppInitializationManager @Inject constructor(
             Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: Manual DB reset complete")
             executeStartup()
             true
-        }
-    }
-
-    suspend fun restoreBackup(): Boolean = withContext(Dispatchers.IO) {
-        startupMutex.withLock {
-            recoveryAttempts = 0
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackup started")
-            _state.value = StartupState.RestoringBackup
-            val success = databaseManager.restoreBackup()
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackup finished success=$success")
-            _state.value = StartupState.VerifyingRestore
-            // RC6 FIX: executeStartup() is called here INSIDE the mutex — this is safe
-            // because restoreBackup() itself does not call executeStartup().
-            executeStartup()
-            success
-        }
-    }
-
-    suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
-        startupMutex.withLock {
-            recoveryAttempts = 0
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson started")
-            _state.value = StartupState.RestoringBackup
-            val success = databaseManager.restoreBackupFromJson(jsonText)
-            Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: restoreBackupFromJson finished success=$success")
-            _state.value = StartupState.VerifyingRestore
-            // RC6 FIX: executeStartup() is called here INSIDE the mutex.
-            // databaseManager.restoreBackupFromJson() no longer calls executeStartup()
-            // so there is no recursive mutex acquisition.
-            executeStartup()
-            success
         }
     }
 

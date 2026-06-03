@@ -1,6 +1,5 @@
 package com.vimalchaudhary07.neurogenai.interfaces
 
-import android.content.Context
 import android.net.Uri
 import com.vimalchaudhary07.neurogenai.model.AuthUiState
 import kotlinx.coroutines.flow.StateFlow
@@ -46,14 +45,7 @@ interface IAuthViewModel {
     fun completeOnboarding() = Unit
 
     // ── Recovery & Settings ───────────────────────────────────────────────────
-    fun backupDatabase() = Unit
-    fun restoreBackup() = Unit
-    fun exportUserData(context: Context) = Unit
     fun resetDatabase() = Unit
     fun retryDatabase() = Unit
     fun triggerEmergencyRecovery() = Unit
-    /** Called by the NavGraph after consuming the restoreSuccess one-shot event. */
-    fun consumeRestoreSuccess() = Unit
-    /** Restores from a URI chosen by the user via the SAF file picker. */
-    fun restoreFromUri(uri: Uri) = Unit
 }

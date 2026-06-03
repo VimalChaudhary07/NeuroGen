@@ -1,14 +1,12 @@
 package com.vimalchaudhary07.neurogenai.viewmodel
 
 import android.content.Context
-import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
 import com.vimalchaudhary07.neurogenai.model.AuthUiState
 import com.vimalchaudhary07.neurogenai.data.room.DatabaseManager
-import com.vimalchaudhary07.neurogenai.data.room.DatabaseRecoveryManager
 import com.vimalchaudhary07.neurogenai.data.room.DatabaseState
 import com.vimalchaudhary07.neurogenai.startup.StartupCoordinator
 import com.vimalchaudhary07.neurogenai.startup.StartupState
@@ -34,7 +32,6 @@ class AuthViewModel @Inject constructor(
     private val appLockManager: AppLockManager,
     private val userProfileRepository: UserProfileRepository,
     private val databaseManager: DatabaseManager,
-    private val recoveryManager: DatabaseRecoveryManager,
     private val startupCoordinator: StartupCoordinator,
 ) : ViewModel(), IAuthViewModel {
 
@@ -73,6 +70,7 @@ class AuthViewModel @Inject constructor(
                                 userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
                                 userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
                                 therapyStyle = profile?.therapyStyle ?: "supportive",
+                                isProfileComplete = !profile?.name.isNullOrBlank() && profile?.age != null,
                             )
                         }
                     }
@@ -84,147 +82,8 @@ class AuthViewModel @Inject constructor(
 
     // ── Security & Recovery Section ───────────────────────────────────────────
 
-    override fun backupDatabase() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val savedPath = recoveryManager.backupDatabase(context)
-            withContext(Dispatchers.Main) {
-                if (savedPath != null) {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Backup saved to: $savedPath",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    android.widget.Toast.makeText(
-                        context,
-                        "Backup failed. Could not write to storage.",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    }
 
-    override fun restoreBackup() {
-        _uiState.value = _uiState.value.copy(isRestoring = true)
-        viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) { startupCoordinator.restoreBackup() }
-            withContext(Dispatchers.Main) {
-                if (success) {
-                    reloadStateAfterRestore()
-                    android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    _uiState.value = _uiState.value.copy(isRestoring = false)
-                    android.widget.Toast.makeText(context, "Restore failed. No valid backup found.", android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
 
-    override fun consumeRestoreSuccess() {
-        _uiState.value = _uiState.value.copy(restoreSuccess = false)
-    }
-
-    /**
-     * Restores from a URI the user explicitly picked via the SAF file picker.
-     * No storage permissions needed — user intent grants access automatically.
-     */
-    override fun restoreFromUri(uri: Uri) {
-        _uiState.value = _uiState.value.copy(isRestoring = true)
-        viewModelScope.launch {
-            val success = withContext(Dispatchers.IO) {
-                try {
-                    val jsonText = context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader()
-                        ?.use { it.readText() }
-                        ?: run {
-                            Log.e(TAG, "restoreFromUri: Could not open input stream for URI: $uri")
-                            return@withContext false
-                        }
-                    startupCoordinator.restoreBackupFromJson(jsonText)
-                } catch (e: Exception) {
-                    Log.e(TAG, "restoreFromUri: Exception reading URI: ${e.message}", e)
-                    false
-                }
-            }
-            withContext(Dispatchers.Main) {
-                if (success) {
-                    reloadStateAfterRestore()
-                    android.widget.Toast.makeText(context, "Backup restored! Welcome back.", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    _uiState.value = _uiState.value.copy(isRestoring = false)
-                    android.widget.Toast.makeText(context, "Restore failed. The file may be invalid or corrupted.", android.widget.Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    /**
-     * Reloads all auth and profile state after a successful restore.
-     * Must be called on Dispatchers.Main. Does IO internally.
-     *
-     * This correctly picks up the restored PIN hash and onboarding flag
-     * from DataStore (restored by DatabaseRecoveryManager.restoreFromJson).
-     */
-    private suspend fun reloadStateAfterRestore() {
-        val authResult = withContext(Dispatchers.IO) { authRepository.loadAuthState() }
-        val profile = try {
-            withContext(Dispatchers.IO) { userProfileRepository.getOrCreateProfile() }
-        } catch (e: Exception) {
-            Log.e(TAG, "reloadStateAfterRestore: profile load failed: ${e.message}")
-            null
-        }
-        _uiState.value = _uiState.value.copy(
-            isRestoring = false,
-            isStateLoaded = true,
-            hasPinSet = authResult.hasPinSet,
-            biometricEnabled = authResult.biometricEnabled,
-            biometricAvailable = appLockManager.isBiometricAvailable(),
-            isLocked = authResult.hasPinSet,
-            isSetupComplete = authResult.onboardingComplete,
-            userName = profile?.name ?: "",
-            tonePreference = profile?.tonePreference ?: "warm",
-            userAge = profile?.age,
-            userGender = profile?.gender,
-            userGoals = profile?.goals?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-            userConditions = profile?.conditions?.split("|")?.filter { it.isNotBlank() } ?: emptyList(),
-            therapyStyle = profile?.therapyStyle ?: "supportive",
-            restoreSuccess = true,
-        )
-        Log.d(TAG, "reloadStateAfterRestore: hasPinSet=${authResult.hasPinSet} isSetupComplete=${authResult.onboardingComplete}")
-    }
-
-    override fun exportUserData(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val profile = userProfileRepository.getOrCreateProfile()
-                val json = """
-                    {
-                        "appName": "NeuroGen",
-                        "exportTimestamp": ${System.currentTimeMillis()},
-                        "profile": {
-                            "name": "${profile.name}",
-                            "age": ${profile.age ?: "null"},
-                            "gender": "${profile.gender ?: "null"}",
-                            "goals": "${profile.goals}",
-                            "conditions": "${profile.conditions}",
-                            "therapyStyle": "${profile.therapyStyle}"
-                        }
-                    }
-                """.trimIndent()
-                
-                withContext(Dispatchers.Main) {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    val clip = android.content.ClipData.newPlainText("NeuroGen User Data", json)
-                    clipboard.setPrimaryClip(clip)
-                    android.widget.Toast.makeText(context, "User data exported & copied to clipboard!", android.widget.Toast.LENGTH_LONG).show()
-                }
-                Log.d("RECOVERY_DEBUG", "RECOVERY_DEBUG: User data exported successfully to clipboard.")
-            } catch (e: Exception) {
-                Log.e("RECOVERY_DEBUG", "Failed to export data: ${e.message}")
-            }
-        }
-    }
 
     override fun resetDatabase() {
         viewModelScope.launch {

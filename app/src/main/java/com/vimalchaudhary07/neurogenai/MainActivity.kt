@@ -24,11 +24,6 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
     private val authViewModel: AuthViewModel by viewModels()
-    private val modelSetupViewModel: ModelSetupViewModel by viewModels()
-    private val chatViewModel: ChatViewModel by viewModels()
-    private val moodViewModel: MoodViewModel by viewModels()
-    private val journalViewModel: JournalViewModel by viewModels()
-    private val wearableViewModel: WearableViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,18 +46,12 @@ class MainActivity : FragmentActivity() {
                             errorType = errorType,
                             onReset = { authViewModel.resetDatabase() },
                             onRetry = { authViewModel.retryDatabase() },
-                            onRestore = { authViewModel.restoreBackup() },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                     else -> {
                         NeuroGenNavGraph(
                             authViewModel = authViewModel,
-                            modelSetupViewModel = modelSetupViewModel,
-                            chatViewModel = chatViewModel,
-                            moodViewModel = moodViewModel,
-                            journalViewModel = journalViewModel,
-                            wearableViewModel = wearableViewModel,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

@@ -24,8 +24,6 @@ import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 @Composable
 fun WelcomeScreen(
     onBeginClicked: () -> Unit,
-    onRestoreClicked: () -> Unit,
-    isRestoring: Boolean = false,
 ) {
     Box(
         modifier = Modifier
@@ -84,7 +82,6 @@ fun WelcomeScreen(
             ) {
                 Button(
                     onClick = onBeginClicked,
-                    enabled = !isRestoring,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
@@ -98,40 +95,6 @@ fun WelcomeScreen(
                         style = MaterialTheme.typography.labelLarge,
                         color = Color.White
                     )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedButton(
-                    onClick = { if (!isRestoring) onRestoreClicked() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    if (isRestoring) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Restoring backup…",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else {
-                        Text(
-                            text = "Restore from Backup",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -153,7 +116,7 @@ fun WelcomeScreen(
 @Composable
 fun WelcomeScreenPreviewLight() {
     NeuroGenTheme(darkTheme = false) {
-        WelcomeScreen(onBeginClicked = {}, onRestoreClicked = {})
+        WelcomeScreen(onBeginClicked = {})
     }
 }
 
@@ -161,6 +124,6 @@ fun WelcomeScreenPreviewLight() {
 @Composable
 fun WelcomeScreenPreviewDark() {
     NeuroGenTheme(darkTheme = true) {
-        WelcomeScreen(onBeginClicked = {}, onRestoreClicked = {})
+        WelcomeScreen(onBeginClicked = {})
     }
 }

@@ -39,12 +39,4 @@ data class AuthUiState(
     val therapyStyle: String = "supportive",
     val connectedWearable: String? = null,
     val isProfileComplete: Boolean = false,
-
-    // ── One-shot events ───────────────────────────────────────────────────────
-    // Set to true after a successful import/restore so NavGraph can navigate.
-    // Must be reset to false after consumption.
-    val restoreSuccess: Boolean = false,
-
-    // True while an import/restore operation is in progress.
-    val isRestoring: Boolean = false,
 )

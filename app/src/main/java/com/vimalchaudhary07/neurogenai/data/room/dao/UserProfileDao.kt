@@ -15,11 +15,24 @@ abstract class UserProfileDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     protected abstract suspend fun insertInternal(profile: UserProfile)
 
+    // REPLACE: used during backup restore to always overwrite existing profile with backup data.
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun upsertInternal(profile: UserProfile)
+
     @Update
     protected abstract suspend fun updateInternal(profile: UserProfile)
 
+    /** Normal insert — will NOT overwrite an existing profile (e.g. auto-created on first launch). */
     suspend fun insert(profile: UserProfile) {
         insertInternal(profile.copy(id = UserProfile.SINGLE_USER_ID))
+    }
+
+    /**
+     * Restore-path upsert — always overwrites any existing profile with backup data.
+     * Must be used during import/restore so the backed-up profile is never silently ignored.
+     */
+    suspend fun upsert(profile: UserProfile) {
+        upsertInternal(profile.copy(id = UserProfile.SINGLE_USER_ID))
     }
 
     suspend fun update(profile: UserProfile) {

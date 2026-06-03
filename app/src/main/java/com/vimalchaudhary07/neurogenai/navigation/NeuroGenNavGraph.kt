@@ -14,12 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.vimalchaudhary07.neurogenai.interfaces.IAuthViewModel
-import com.vimalchaudhary07.neurogenai.interfaces.IChatViewModel
-import com.vimalchaudhary07.neurogenai.interfaces.IJournalViewModel
-import com.vimalchaudhary07.neurogenai.interfaces.IModelSetupViewModel
-import com.vimalchaudhary07.neurogenai.interfaces.IMoodViewModel
-import com.vimalchaudhary07.neurogenai.interfaces.IWearableViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.ChatViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.JournalViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.ModelSetupViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.MoodViewModel
+import com.vimalchaudhary07.neurogenai.viewmodel.WearableViewModel
 import com.vimalchaudhary07.neurogenai.ui.chat.ActiveChatScreen
 import com.vimalchaudhary07.neurogenai.ui.chat.SessionSummaryScreen
 import com.vimalchaudhary07.neurogenai.ui.chat.TrashSessionsScreen
@@ -39,11 +40,6 @@ import com.vimalchaudhary07.neurogenai.ui.settings.SecurityScreen
 @Composable
 fun NeuroGenNavGraph(
     authViewModel: IAuthViewModel,
-    modelSetupViewModel: IModelSetupViewModel,
-    chatViewModel: IChatViewModel,
-    moodViewModel: IMoodViewModel,
-    journalViewModel: IJournalViewModel,
-    wearableViewModel: IWearableViewModel,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -64,22 +60,7 @@ fun NeuroGenNavGraph(
         }
     }
 
-    // After a successful import/restore, navigate directly into the app.
-    LaunchedEffect(authState.restoreSuccess) {
-        if (authState.restoreSuccess) {
-            authViewModel.consumeRestoreSuccess() // consume the one-shot event
-            Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: navigationTriggered after restore — hasPinSet=${authState.hasPinSet}")
-            if (authState.hasPinSet) {
-                navController.navigate("lock") {
-                    popUpTo(0) { inclusive = true }
-                }
-            } else {
-                navController.navigate("home") {
-                    popUpTo(0) { inclusive = true }
-                }
-            }
-        }
-    }
+
 
     NavHost(
         navController = navController,
@@ -90,6 +71,7 @@ fun NeuroGenNavGraph(
             val startupState by authViewModel.startupState.collectAsState()
             SplashScreen(
                 startupState = startupState,
+                isStateLoaded = authState.isStateLoaded,
                 onSplashComplete = {
                     val state = authViewModel.authUiState.value
 
@@ -152,21 +134,8 @@ fun NeuroGenNavGraph(
         }
 
         composable("welcome") {
-            // SAF file picker: user selects the neurogenai_backup.json file.
-            // ContentResolver then reads it — no storage permissions required.
-            val restorePickerLauncher = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenDocument()
-            ) { uri ->
-                if (uri != null) {
-                    authViewModel.restoreFromUri(uri)
-                }
-            }
             WelcomeScreen(
                 onBeginClicked = { navController.navigate("privacy_pledge") },
-                onRestoreClicked = {
-                    restorePickerLauncher.launch(arrayOf("application/json", "*/*"))
-                },
-                isRestoring = authState.isRestoring,
             )
         }
 
@@ -197,6 +166,7 @@ fun NeuroGenNavGraph(
         }
 
         composable("model_selection") {
+            val modelSetupViewModel: ModelSetupViewModel = hiltViewModel()
             ModelSelectionScreen(
                 viewModel = modelSetupViewModel,
                 onSetupComplete = {
@@ -210,11 +180,11 @@ fun NeuroGenNavGraph(
 
         composable("home") {
             MainScaffold(
-                chatViewModel = chatViewModel,
+                chatViewModel = hiltViewModel<ChatViewModel>(),
                 authViewModel = authViewModel,
-                moodViewModel = moodViewModel,
-                journalViewModel = journalViewModel,
-                wearableViewModel = wearableViewModel,
+                moodViewModel = hiltViewModel<MoodViewModel>(),
+                journalViewModel = hiltViewModel<JournalViewModel>(),
+                wearableViewModel = hiltViewModel<WearableViewModel>(),
                 userName = configuredName,
                 moodScore = 5,
                 userConditions = userConditions,
@@ -230,6 +200,7 @@ fun NeuroGenNavGraph(
         }
 
         composable("active_chat") {
+            val chatViewModel: ChatViewModel = hiltViewModel()
             ActiveChatScreen(
                 viewModel = chatViewModel,
                 onBack = {
@@ -242,6 +213,7 @@ fun NeuroGenNavGraph(
 
         composable("session_summary/{sessionId}") { backStackEntry ->
             val sessionId = backStackEntry.arguments?.getString("sessionId").orEmpty()
+            val chatViewModel: ChatViewModel = hiltViewModel()
             SessionSummaryScreen(
                 viewModel = chatViewModel,
                 sessionId = sessionId,
@@ -255,6 +227,7 @@ fun NeuroGenNavGraph(
         }
 
         composable("trash_bin") {
+            val chatViewModel: ChatViewModel = hiltViewModel()
             TrashSessionsScreen(
                 viewModel = chatViewModel,
                 onBack = { navController.popBackStack() }
@@ -262,6 +235,7 @@ fun NeuroGenNavGraph(
         }
 
         composable("mood_entry") {
+            val moodViewModel: MoodViewModel = hiltViewModel()
             MoodEntryScreen(
                 viewModel = moodViewModel,
                 onBack = { navController.popBackStack() },
@@ -275,6 +249,8 @@ fun NeuroGenNavGraph(
 
         composable("journal_entry/{entryId}") { backStackEntry ->
             val entryId = backStackEntry.arguments?.getString("entryId").orEmpty()
+            val journalViewModel: JournalViewModel = hiltViewModel()
+            val chatViewModel: ChatViewModel = hiltViewModel()
             JournalEntryScreen(
                 viewModel = journalViewModel,
                 chatViewModel = chatViewModel,
@@ -289,6 +265,7 @@ fun NeuroGenNavGraph(
         }
 
         composable("model_management") {
+            val modelSetupViewModel: ModelSetupViewModel = hiltViewModel()
             ModelManagementScreen(
                 viewModel = modelSetupViewModel,
                 onBack = { navController.popBackStack() },

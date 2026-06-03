@@ -1,7 +1,6 @@
 package com.vimalchaudhary07.neurogenai.ui.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,6 +32,7 @@ import com.vimalchaudhary07.neurogenai.ui.theme.CrisisRed
 import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
 import androidx.compose.ui.window.Dialog
 
+
 private val Purple = Color(0xFF7B5EA7)
 private val Teal = Color(0xFF4A9B8E)
 private val Red = Color(0xFFD95F5F)
@@ -45,17 +45,15 @@ fun SecurityScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.authUiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var isChangingPin by remember { mutableStateOf(false) }
     var showDisableConfirmDialog by remember { mutableStateOf(false) }
 
-    // SAF file picker for Import Data
-    val importPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.restoreFromUri(uri)
-    }
+
+
+
 
     Scaffold(
         topBar = {
@@ -82,8 +80,12 @@ fun SecurityScreen(
                 )
             )
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         modifier = modifier.fillMaxSize()
     ) { paddingValues ->
+
+
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -272,70 +274,7 @@ fun SecurityScreen(
                 }
             }
 
-            // ── Security & Recovery Card [NEW] ────────────────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Data Backup & Recovery",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Purple,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
 
-                    // Info note
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                color = Teal.copy(alpha = 0.08f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Info,
-                            contentDescription = null,
-                            tint = Teal,
-                            modifier = Modifier.size(16.dp).padding(top = 2.dp)
-                        )
-                        Text(
-                            text = "Export saves 'neurogenai_backup.json' to Downloads. To import, tap 'Import Data' and select that file from your Downloads folder.",
-                            fontSize = 12.sp,
-                            color = Teal,
-                            lineHeight = 17.sp
-                        )
-                    }
-
-                    // 1. Export User Data
-                    RecoveryOptionRow(
-                        title = "Export Data",
-                        subtitle = "Saves profile, model settings & chat history to external storage (survives reinstall)",
-                        icon = Icons.Rounded.Share,
-                        onClick = { viewModel.backupDatabase() }
-                    )
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                    // 2. Import User Data
-                    RecoveryOptionRow(
-                        title = "Import Data",
-                        subtitle = "Tap to pick your backup file from Downloads — restores all data and takes you into the app",
-                        icon = Icons.Rounded.Restore,
-                        onClick = { importPickerLauncher.launch(arrayOf("application/json", "*/*")) }
-                    )
-                }
-            }
         }
     }
 
@@ -371,8 +310,6 @@ fun SecurityScreen(
         )
     }
 
-
-
     // ── Dialog / Sheet: Set / Change PIN ─────────────────────────────────────
     if (showPinSetupDialog) {
         PinSetupModal(
@@ -384,55 +321,11 @@ fun SecurityScreen(
             }
         )
     }
+
+
 }
 
-@Composable
-private fun RecoveryOptionRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    iconTint: Color = Color(0xFF7B5EA7),
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
-            )
-            Column {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 12.sp,
-                    color = NeutralGray
-                )
-            }
-        }
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = NeutralGray,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PinSetupModal — Clean interactive PIN pad dialog for setup and change

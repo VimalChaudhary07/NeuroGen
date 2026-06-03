@@ -25,7 +25,6 @@ fun DatabaseRecoveryScreen(
     errorType: DatabaseErrorType,
     onReset: () -> Unit,
     onRetry: () -> Unit,
-    onRestore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
@@ -145,24 +144,7 @@ fun DatabaseRecoveryScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
 
-            // Local Restore Button
-            OutlinedButton(
-                onClick = onRestore,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFF5A4D6E)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Text(
-                    text = "Restore from Local Backup",
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
-            }
 
             Spacer(modifier = Modifier.height(12.dp))
 

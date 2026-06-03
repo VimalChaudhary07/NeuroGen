@@ -70,6 +70,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.sqlite)
     implementation(libs.hilt.android)
+    implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.mediapipe.tasks.genai)
     implementation(libs.sqlcipher.android)

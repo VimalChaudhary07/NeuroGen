@@ -21,7 +21,6 @@ class DatabaseManager @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val keyManager: DatabaseKeyManager,
     private val databaseHolder: DatabaseHolder,
-    private val recoveryManager: DatabaseRecoveryManager,
     private val preferencesManager: SecurePreferencesManager,
 ) {
     private val _state = MutableStateFlow<DatabaseState>(DatabaseState.Uninitialized)
@@ -29,7 +28,6 @@ class DatabaseManager @Inject constructor(
 
     private fun closeDatabaseSafely() {
         try {
-            Log.d("DB_DEBUG", "DB_DEBUG: Closing active database connection pool.")
             databaseHolder.forceCloseAndReset()
         } catch (e: Exception) {
             Log.e("DB_DEBUG", "DB_DEBUG: Error closing database: ${e.message}")
@@ -62,7 +60,7 @@ class DatabaseManager @Inject constructor(
         // Stage 2: Minimal DB Decryption Validation before Room takes over
         val dbFile = context.getDatabasePath("neurogenai.db")
         if (dbFile.exists()) {
-            val keyIsValid = SecureDatabaseHelper.validateDatabaseKey(context, "neurogenai.db", key)
+            val keyIsValid = SecureDatabaseHelper.validateDatabaseKey(context, "neurogenai.db", key, version = 4)
             if (!keyIsValid) {
                 Log.w("DB_DEBUG", "DB_DEBUG: Key validation failed for existing database file. Initiating recovery...")
                 handleInitializationError(DatabaseErrorType.DECRYPTION_FAILED, "Secure database unlock failed. Key mismatch or corruption detected.")
@@ -117,7 +115,18 @@ class DatabaseManager @Inject constructor(
     suspend fun resetDatabase() = withContext(Dispatchers.IO) {
         Log.d("DB_DEBUG", "DB_DEBUG: dbResetPerformed triggered by user/recovery")
         closeDatabaseSafely()
-        recoveryManager.resetDatabase(context, keyManager)
+        
+        val dbFile = context.getDatabasePath("neurogenai.db")
+        try {
+            if (dbFile.exists()) dbFile.delete()
+            File(dbFile.path + "-wal").takeIf { it.exists() }?.delete()
+            File(dbFile.path + "-shm").takeIf { it.exists() }?.delete()
+            val preferences = context.getSharedPreferences("neurogen_secure_storage", Context.MODE_PRIVATE)
+            preferences.edit().remove("encrypted_database_key").apply()
+            Log.d("DB_DEBUG", "DB_DEBUG: Database files deleted and keys reset.")
+        } catch (e: Exception) {
+            Log.e("DB_DEBUG", "DB_DEBUG: Failed to reset database: ${e.message}")
+        }
         
         // Reset state to allow clean re-initialization
         _state.value = DatabaseState.Uninitialized
@@ -126,78 +135,7 @@ class DatabaseManager @Inject constructor(
         initialize()
     }
 
-    suspend fun restoreBackup(): Boolean = withContext(Dispatchers.IO) {
-        Log.d("DB_DEBUG", "DB_DEBUG: Attempting to restore database from JSON backup...")
-        
-        // Disable file restorations: delete/reset current DB first to make it a fresh start!
-        closeDatabaseSafely()
-        val dbFile = context.getDatabasePath("neurogenai.db")
-        try {
-            if (dbFile.exists()) dbFile.delete()
-            val walFile = File(dbFile.path + "-wal")
-            if (walFile.exists()) walFile.delete()
-            val shmFile = File(dbFile.path + "-shm")
-            if (shmFile.exists()) shmFile.delete()
-        } catch (ignored: Exception) {}
-
-        // Re-initialize a fresh, empty encrypted database
-        _state.value = DatabaseState.Uninitialized
-        initialize()
-        
-        // Now parse the backup JSON and restore the data into the fresh database!
-        val restored = recoveryManager.restoreBackup(context)
-        if (restored) {
-            Log.d("DB_DEBUG", "DB_DEBUG: dbRecovered - Database backup restored successfully from JSON.")
-            // Automatically mark onboarding as complete so user enters the app directly
-            try {
-                preferencesManager.setOnboardingComplete(true)
-            } catch (e: Exception) {
-                Log.e("DB_DEBUG", "Failed to mark onboarding as complete during restore: ${e.message}")
-            }
-            true
-        } else {
-            Log.e("DB_DEBUG", "DB_DEBUG: Restore failed. JSON parsing failed or file missing.")
-            handleInitializationError(DatabaseErrorType.UNKNOWN, "Failed to restore backup. No valid backup exists.")
-            false
-        }
-    }
-
     fun triggerEmergencyRecoveryForTesting() {
         handleInitializationError(DatabaseErrorType.UNKNOWN, "MANUAL EMERGENCY RECOVERY TRIGGERED FOR DIAGNOSTIC TESTING.")
-    }
-
-    suspend fun restoreBackupFromJson(jsonText: String): Boolean = withContext(Dispatchers.IO) {
-        Log.d("DB_DEBUG", "DB_DEBUG: Restoring from pre-read JSON text...")
-
-        // Close and delete existing DB files
-        closeDatabaseSafely()
-        val dbFile = context.getDatabasePath("neurogenai.db")
-        try {
-            if (dbFile.exists()) dbFile.delete()
-            java.io.File(dbFile.path + "-wal").takeIf { it.exists() }?.delete()
-            java.io.File(dbFile.path + "-shm").takeIf { it.exists() }?.delete()
-        } catch (ignored: Exception) {}
-
-        // Initialize fresh empty encrypted DB
-        _state.value = DatabaseState.Uninitialized
-        initialize()
-
-        // Wait for DB to be ready before inserting rows
-        val dbState = state.first { it is DatabaseState.Success || it is DatabaseState.Error }
-        if (dbState is DatabaseState.Error) {
-            Log.e("DB_DEBUG", "DB_DEBUG: DB init failed before JSON restore: ${dbState.message}")
-            return@withContext false
-        }
-
-        // Restore JSON into fresh DB (includes preferences restoration)
-        val restored = recoveryManager.restoreFromJsonText(jsonText)
-        if (!restored) {
-            Log.e("DB_DEBUG", "DB_DEBUG: JSON restore failed.")
-            handleInitializationError(DatabaseErrorType.UNKNOWN, "Failed to restore from JSON.")
-        } else {
-            Log.d("DB_DEBUG", "DB_DEBUG: JSON restore succeeded.")
-        }
-        // NOTE: Do NOT call executeStartup() here — AppInitializationManager owns that.
-        restored
     }
 }

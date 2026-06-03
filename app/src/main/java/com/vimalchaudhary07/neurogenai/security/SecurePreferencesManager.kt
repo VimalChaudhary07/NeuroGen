@@ -93,24 +93,6 @@ class SecurePreferencesManager @Inject constructor(
         Log.d(TAG, "biometricEnabled set to $enabled")
     }
 
-    // ── Backup / Restore helpers ──────────────────────────────────────────────
-
-    /**
-     * Returns the raw SHA-256 PIN hash for backup purposes.
-     * Never returns the plain PIN — only the stored hash.
-     */
-    suspend fun getRawPinHash(): String? =
-        dataStore.data.map { it[PIN_HASH_KEY] }.first()
-
-    /**
-     * Restores a raw SHA-256 PIN hash directly from a backup.
-     * Does NOT re-hash — stores the already-hashed value as-is.
-     */
-    suspend fun setRawPinHash(hash: String) {
-        dataStore.edit { it[PIN_HASH_KEY] = hash }
-        Log.d(TAG, "PIN hash restored from backup")
-    }
-
     // ── Reset ────────────────────────────────────────────────────────────────
 
     /** Wipes ALL auth preferences. Used when user removes PIN or auth is corrupted. */

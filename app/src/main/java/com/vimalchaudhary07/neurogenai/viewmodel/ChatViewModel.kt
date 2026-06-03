@@ -469,6 +469,11 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    override fun refresh() {
+        observeSessions()
+        _uiState.value.activeSessionId?.let { observeMessages(it) }
+    }
+
     override fun trashSession(sessionId: String) {
         viewModelScope.launch {
             chatRepository.trashSession(sessionId)

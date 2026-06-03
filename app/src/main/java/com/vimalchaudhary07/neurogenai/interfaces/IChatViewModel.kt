@@ -12,6 +12,8 @@ interface IChatViewModel {
     val voiceState: StateFlow<VoiceUiState>
         get() = MutableStateFlow(VoiceUiState())
 
+    fun refresh() = Unit
+
     fun startNewSession()
     fun selectSession(sessionId: String)
     fun updateInput(text: String)

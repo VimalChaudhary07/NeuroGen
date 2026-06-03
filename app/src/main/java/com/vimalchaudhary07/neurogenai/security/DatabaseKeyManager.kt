@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -64,13 +65,20 @@ class DatabaseKeyManager @Inject constructor(
     private fun getOrCreateWrappingKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         try {
-            (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { 
+                    Log.d("KEY_DEBUG", "KEY_DEBUG: Wrapping key retrieved successfully via getKey.")
+                    return it 
+                }
+            }
         } catch (e: Exception) {
+            Log.e("KEY_DEBUG", "KEY_DEBUG: Failed to retrieve wrapping key via getKey: ${e.message}. Recreating...", e)
             try {
                 keyStore.deleteEntry(KEY_ALIAS)
             } catch (ignored: Exception) {}
         }
 
+        Log.d("KEY_DEBUG", "KEY_DEBUG: Generating new wrapping key in AndroidKeyStore...")
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,

@@ -74,20 +74,5 @@ class DatabaseHolder @Inject constructor(
         }
     }
 
-    /**
-     * Forces a WAL FULL checkpoint so all pending writes are flushed into the
-     * main database file before export. Must be called before backupDatabase().
-     */
-    @Synchronized
-    fun checkpoint() {
-        val db = dbInstance ?: return
-        try {
-            db.openHelper.writableDatabase.execSQL("PRAGMA wal_checkpoint(FULL)")
-            Log.d("DB_DEBUG", "DB_DEBUG: WAL checkpoint completed successfully.")
-        } catch (e: Exception) {
-            Log.e("DB_DEBUG", "DB_DEBUG: WAL checkpoint failed: ${e.message}")
-        }
-    }
-
     private var sqlCipherLoaded = false
 }

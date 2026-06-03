@@ -1,5 +1,6 @@
 package com.vimalchaudhary07.neurogenai.ui.splash
 
+import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -14,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,11 +27,14 @@ import com.vimalchaudhary07.neurogenai.R
 import com.vimalchaudhary07.neurogenai.startup.StartupState
 import com.vimalchaudhary07.neurogenai.ui.theme.NeuroGenTheme
 import com.vimalchaudhary07.neurogenai.ui.theme.NeutralGray
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SplashScreen(
     startupState: StartupState = StartupState.Ready,
+    isStateLoaded: Boolean = true,
     onSplashComplete: () -> Unit,
     onRetry: () -> Unit = {},
 ) {
@@ -61,12 +67,27 @@ fun SplashScreen(
 
     val showRetryUI = secondsElapsed >= 10 && startupState !is StartupState.Ready
 
-    // Navigate once BOTH the minimum delay passed AND startup completed successfully
-    val isReady = startupState is StartupState.Ready
+    // Navigate once BOTH the minimum delay passed AND startup completed successfully AND state is loaded
+    val isReady = startupState is StartupState.Ready && isStateLoaded
     LaunchedEffect(minDelayPassed, isReady) {
         if (minDelayPassed && isReady) {
             Log.d("STARTUP_DEBUG", "STARTUP_DEBUG: splashDismissed")
             onSplashComplete()
+        }
+    }
+
+    // Off-main-thread image decoding to prevent main thread blocking
+    val context = LocalContext.current
+    val logoPainter = produceState<BitmapPainter?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.resources.openRawResource(R.drawable.neurogen_logo).use { stream ->
+                    val bitmap = BitmapFactory.decodeStream(stream)
+                    BitmapPainter(bitmap.asImageBitmap())
+                }
+            } catch (e: Exception) {
+                null
+            }
         }
     }
 
@@ -84,11 +105,15 @@ fun SplashScreen(
                 .padding(24.dp)
                 .alpha(alphaAnim),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.neurogen_logo),
-                contentDescription = "NeuroGen Logo",
-                modifier = Modifier.size(120.dp),
-            )
+            if (logoPainter.value != null) {
+                Image(
+                    painter = logoPainter.value!!,
+                    contentDescription = "NeuroGen Logo",
+                    modifier = Modifier.size(120.dp),
+                )
+            } else {
+                Box(modifier = Modifier.size(120.dp))
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
